@@ -1,0 +1,15 @@
+{
+  "name": "securevault",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "SecureVault - an offline-first password manager with AES-256-GCM encryption, secure notes and a local security centre. No build step, no backend.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
