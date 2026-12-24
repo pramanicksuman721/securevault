@@ -18,8 +18,36 @@
 
   <!-- Lock screen -->
   <div id="lock-screen" class="lock-screen">
-    <div class="lock-orb orb-one" aria-hidden="true"></div>
-    <div class="lock-orb orb-two" aria-hidden="true"></div>
+    <div class="lock-stage" id="lock-stage" aria-hidden="true">
+      <div class="lock-glow"></div>
+      <svg class="lock-rings" viewBox="0 0 2000 2000" focusable="false">
+        <defs>
+          <linearGradient id="lock-arc-grad" gradientUnits="userSpaceOnUse" x1="300" y1="300" x2="1700" y2="1700">
+            <stop stop-color="#22d3ee"/>
+            <stop offset=".55" stop-color="#8b5cf6"/>
+            <stop offset="1" stop-color="#3b82f6"/>
+          </linearGradient>
+        </defs>
+        <circle class="wave" cx="1000" cy="1000" r="300"/>
+        <circle class="wave wave-b" cx="1000" cy="1000" r="300"/>
+        <circle class="base" cx="1000" cy="1000" r="300"/>
+        <circle class="arc arc-0" cx="1000" cy="1000" r="300" pathLength="100" stroke-dasharray="9 91"/>
+        <circle class="base" cx="1000" cy="1000" r="372"/>
+        <circle class="arc arc-1 reverse" cx="1000" cy="1000" r="372" pathLength="100" stroke-dasharray="14 86"/>
+        <circle class="base" cx="1000" cy="1000" r="452"/>
+        <circle class="arc arc-2" cx="1000" cy="1000" r="452" pathLength="100" stroke-dasharray="19 81"/>
+        <circle class="base" cx="1000" cy="1000" r="542"/>
+        <circle class="arc arc-3 reverse" cx="1000" cy="1000" r="542" pathLength="100" stroke-dasharray="9 91"/>
+        <circle class="base" cx="1000" cy="1000" r="644"/>
+        <circle class="arc arc-4" cx="1000" cy="1000" r="644" pathLength="100" stroke-dasharray="14 86"/>
+        <circle class="base" cx="1000" cy="1000" r="758"/>
+        <circle class="arc arc-5 reverse" cx="1000" cy="1000" r="758" pathLength="100" stroke-dasharray="19 81"/>
+        <circle class="base" cx="1000" cy="1000" r="884"/>
+        <circle class="arc arc-6" cx="1000" cy="1000" r="884" pathLength="100" stroke-dasharray="9 91"/>
+        <circle class="base" cx="1000" cy="1000" r="1000"/>
+        <circle class="arc arc-7 reverse" cx="1000" cy="1000" r="1000" pathLength="100" stroke-dasharray="14 86"/>
+      </svg>
+    </div>
     <main class="lock-card" id="lock-card">
       <header class="lock-brand">
         <span class="brand-mark" aria-hidden="true">

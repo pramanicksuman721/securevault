@@ -561,6 +561,52 @@ async function applyMutation(result, successMessage) {
 /* Lock screen                                                         */
 /* ------------------------------------------------------------------ */
 
+let wakeLockStage = null;
+
+function bindLockStage() {
+  const screen = document.getElementById('lock-screen');
+  const stage = document.getElementById('lock-stage');
+  if (!screen || !stage) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  let frame = 0;
+  let px = 0;
+  let py = 0;
+  let targetX = 0;
+  let targetY = 0;
+
+  const animate = () => {
+    if (screen.hidden) {
+      frame = 0;
+      px = 0;
+      py = 0;
+      targetX = 0;
+      targetY = 0;
+      stage.style.setProperty('--tx', '0px');
+      stage.style.setProperty('--ty', '0px');
+      return;
+    }
+    px += (targetX - px) * 0.05;
+    py += (targetY - py) * 0.05;
+    stage.style.setProperty('--tx', `${(px * -16).toFixed(2)}px`);
+    stage.style.setProperty('--ty', `${(py * -12).toFixed(2)}px`);
+    frame = requestAnimationFrame(animate);
+  };
+
+  const wake = () => {
+    if (!frame && !screen.hidden) frame = requestAnimationFrame(animate);
+  };
+
+  window.addEventListener('pointermove', (event) => {
+    if (screen.hidden) return;
+    targetX = (event.clientX / window.innerWidth) * 2 - 1;
+    targetY = (event.clientY / window.innerHeight) * 2 - 1;
+    wake();
+  }, { passive: true });
+
+  wakeLockStage = wake;
+}
+
 function showLock(mode, { corrupt = false, notice = '' } = {}) {
   closeModal();
   if (idleTimer) idleTimer.stop();
@@ -574,6 +620,7 @@ function showLock(mode, { corrupt = false, notice = '' } = {}) {
   document.getElementById('app-shell').hidden = true;
   const screen = document.getElementById('lock-screen');
   screen.hidden = false;
+  if (wakeLockStage) wakeLockStage();
   document.getElementById('lock-loading').hidden = true;
   document.getElementById('lock-fatal').hidden = true;
   document.getElementById('lock-create').hidden = mode !== 'create';
@@ -2333,6 +2380,7 @@ function boot() {
   loadSettings();
   applyTheme();
   bindStaticEvents();
+  bindLockStage();
   bindLockScreen();
 
   idleTimer = V.createIdleTimer({
