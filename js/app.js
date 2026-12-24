@@ -429,6 +429,15 @@ function scheduleClipboardClear(text, seconds) {
   if (!seconds) return;
   clipboardTimers.clear = setTimeout(async () => {
     clipboardTimers.clear = null;
+    const native = globalThis.SecureVaultAndroid;
+    if (native && typeof native.clearClipboardIf === 'function') {
+      try {
+        native.clearClipboardIf(text);
+        return;
+      } catch {
+        /* Fall through to the browser clipboard API. */
+      }
+    }
     try {
       if (typeof navigator.clipboard?.readText === 'function') {
         const current = await navigator.clipboard.readText();
@@ -442,11 +451,22 @@ function scheduleClipboardClear(text, seconds) {
 
 async function copyText(text, label) {
   let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch {
-    ok = legacyCopy(text);
+  const native = globalThis.SecureVaultAndroid;
+  if (native && typeof native.copyText === 'function') {
+    try {
+      native.copyText(text);
+      ok = true;
+    } catch {
+      ok = false;
+    }
+  }
+  if (!ok) {
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      ok = legacyCopy(text);
+    }
   }
   if (!ok) {
     toast('Could not copy automatically. Select the text and copy it manually.', 'error');
@@ -1987,7 +2007,14 @@ function exportVault() {
     const backup = V.createBackup(state.blob);
     const stamp = new Date().toISOString().slice(0, 10);
     const filename = `securevault-backup-${stamp}.json`;
-    const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(backup, null, 2);
+    const native = globalThis.SecureVaultAndroid;
+    if (native && typeof native.saveBackup === 'function') {
+      // Android shell: the system file picker saves the backup file.
+      native.saveBackup(filename, json);
+      return;
+    }
+    const file = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
@@ -2333,11 +2360,25 @@ function bindStaticEvents() {
     document.addEventListener(name, noteActivity, { passive: true });
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !state.key) return;
-    const timeoutMs = state.settings.autoLockSeconds * 1000;
-    if (timeoutMs > 0 && Date.now() - lastActivityAt >= timeoutMs) lock('idle');
+    if (!document.hidden) lockIfIdle();
   });
 }
+
+function lockIfIdle() {
+  if (!state.key) return;
+  const timeoutMs = state.settings.autoLockSeconds * 1000;
+  if (timeoutMs > 0 && Date.now() - lastActivityAt >= timeoutMs) lock('idle');
+}
+
+/* Optional hooks for the Android shell (android/). They do nothing in a browser. */
+globalThis.SecureVaultNative = {
+  checkIdle() {
+    lockIfIdle();
+  },
+  backupResult(ok, message) {
+    toast(message || (ok ? 'Encrypted backup saved.' : 'Backup not saved.'), ok ? 'success' : 'info');
+  },
+};
 
 function bindLockScreen() {
   document.getElementById('create-form').addEventListener('submit', handleCreate);

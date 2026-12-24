@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SecureVault mark: white shield with a keyhole, from favicon.svg.
+     Art stays inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,30.2 L71.85,37.34 V49.41 C71.85,60.29 64.37,68.62 54,72.19 C43.63,68.62 36.15,60.29 36.15,49.41 V37.34 Z"
+        android:fillColor="#33FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.74"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M54,47.71 A4.59,4.59 0 1 1 53.99,47.71 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M51.79,56.55 A2.21,2.21 0 0 1 56.21,56.55 V63.01 A2.21,2.21 0 0 1 51.79,63.01 Z"
+        android:fillColor="#FFFFFF" />
+</vector>

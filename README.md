@@ -184,21 +184,26 @@ securevault/
 
 The `version` fields in the vault blob, backup file and decrypted data are checked on load. Unknown versions and unsupported KDF or cipher settings are rejected with a clear message. Decrypted data is normalised by `sanitizeVault()` (missing fields filled, invalid entries dropped, unknown categories mapped to "Other"), which acts as a migration step for data saved by older builds.
 
-## Android APK compatibility plan
+## Android app
 
-The architecture is compatible with the same offline WebView wrapper used for the FocusFlow app: a Java `Activity` with a `WebView`, assets bundled in `android/app/src/main/assets/www/`, and no `INTERNET` permission.
+The `android/` folder is a complete Android Studio project (Java + WebView) that wraps this web app. All web files are bundled in the APK, the app works fully offline, and its manifest requests **no permissions at all** (no `INTERNET` permission).
 
-Plan:
+Built APKs:
 
-1. **Asset origin.** Serve the bundled files from `https://appassets.androidplatform.net/assets/www/` with `shouldInterceptRequest`. This is a secure origin, so Web Crypto (`crypto.subtle`) and the async Clipboard API work inside the WebView (they need HTTPS or localhost).
-2. **Storage.** `localStorage` is saved in the app's private data and survives restarts and rotation. Keep `configChanges` on the activity so rotation does not reload the page.
-3. **Export and import.** `exportVault()` creates a Blob download; the wrapper needs a `DownloadListener` or a JavaScript bridge to save the backup file with the system file picker. Import uses `<input type="file">`, so the WebView needs `onShowFileChooser` (or a bridge that passes the selected file content).
-4. **Clipboard.** The Clipboard API may be restricted in WebView. The app already falls back to `document.execCommand('copy')`; a small JavaScript bridge can add Android clipboard access if needed.
-5. **Auto-lock.** The in-page timer handles inactivity while the page lives. For locking when the app goes to the background, call a page function from `onPause` (for example to blur or lock after a timestamp) and/or clear the decrypted state on resume if the time expired.
-6. **Notifications.** Optional native timer or alarm notifications are not part of SecureVault; only the vault reminders (auto-lock) matter.
-7. **Build.** Minimum SDK 24, target/compile SDK 34, JDK 17, Gradle 8.7, Android Gradle Plugin 8.5.2, as in the FocusFlow Android project.
+- `dist/SecureVault-1.0.0-release.apk` — release build, signed with the project's release key (`com.suman.securevault`, version 1.0.0, Android 7.0+).
+- `dist/SecureVault-1.0.0-debug.apk` — debug build, signed with the debug key.
 
-The Android project has not been created or built yet. That is a separate follow-up step.
+How it works:
+
+1. **Asset origin.** The bundled files are served from `https://appassets.androidplatform.net/assets/www/` with `shouldInterceptRequest`. This is a secure origin, so Web Crypto (`crypto.subtle`) and the async Clipboard API work inside the WebView. All fonts are local.
+2. **Storage.** The encrypted vault stays in the WebView `localStorage`, in the app's private data, and survives restarts and rotation. Rotation is handled by the activity (`configChanges`), so the page is not reloaded. `allowBackup` is off, so the vault is not copied to cloud backup.
+3. **Export and import.** A small JavaScript bridge (`window.SecureVaultAndroid.saveBackup`) saves the encrypted backup through the system "Save file" screen. Import uses `<input type="file">`, and the WebView file chooser opens the system file picker. In a normal browser these hooks do nothing.
+4. **Clipboard.** Copy buttons use the Android clipboard through the bridge, and the clear timer clears the clipboard only when it still holds the copied value.
+5. **Auto-lock.** The in-page timer locks after idle time on screen. When the app comes back from the background, `onResume` asks the page to check the idle time, so an expired vault locks. If the process is killed, the key is gone and the lock screen returns.
+6. **Privacy.** The window uses `FLAG_SECURE`, so vault content is hidden from screenshots and the recent-apps preview. Saved website links open in the phone browser; the app itself has no network access.
+7. **Build.** Minimum SDK 24, target/compile SDK 34, JDK 17, Gradle 8.7, Android Gradle Plugin 8.5.2. See [android/README.md](android/README.md) for build and install steps.
+
+The APK was built and checked (signed, no permissions in the manifest, web assets inside the APK). It was **not** installed or run on a real phone or emulator, so the on-device WebView flows are not tested yet.
 
 ## License
 

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="description" content="SecureVault is an offline-first password manager. It encrypts your logins and notes with AES-256-GCM and keeps them in this browser.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#070b1a">
+  <title>SecureVault — Password Manager</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <!-- Lock screen -->
+  <div id="lock-screen" class="lock-screen">
+    <div class="lock-stage" id="lock-stage" aria-hidden="true">
+      <div class="lock-glow"></div>
+      <svg class="lock-rings" viewBox="0 0 2000 2000" focusable="false">
+        <defs>
+          <linearGradient id="lock-arc-grad" gradientUnits="userSpaceOnUse" x1="300" y1="300" x2="1700" y2="1700">
+            <stop stop-color="#22d3ee"/>
+            <stop offset=".55" stop-color="#8b5cf6"/>
+            <stop offset="1" stop-color="#3b82f6"/>
+          </linearGradient>
+        </defs>
+        <circle class="wave" cx="1000" cy="1000" r="300"/>
+        <circle class="wave wave-b" cx="1000" cy="1000" r="300"/>
+        <circle class="base" cx="1000" cy="1000" r="300"/>
+        <circle class="arc arc-0" cx="1000" cy="1000" r="300" pathLength="100" stroke-dasharray="9 91"/>
+        <circle class="base" cx="1000" cy="1000" r="372"/>
+        <circle class="arc arc-1 reverse" cx="1000" cy="1000" r="372" pathLength="100" stroke-dasharray="14 86"/>
+        <circle class="base" cx="1000" cy="1000" r="452"/>
+        <circle class="arc arc-2" cx="1000" cy="1000" r="452" pathLength="100" stroke-dasharray="19 81"/>
+        <circle class="base" cx="1000" cy="1000" r="542"/>
+        <circle class="arc arc-3 reverse" cx="1000" cy="1000" r="542" pathLength="100" stroke-dasharray="9 91"/>
+        <circle class="base" cx="1000" cy="1000" r="644"/>
+        <circle class="arc arc-4" cx="1000" cy="1000" r="644" pathLength="100" stroke-dasharray="14 86"/>
+        <circle class="base" cx="1000" cy="1000" r="758"/>
+        <circle class="arc arc-5 reverse" cx="1000" cy="1000" r="758" pathLength="100" stroke-dasharray="19 81"/>
+        <circle class="base" cx="1000" cy="1000" r="884"/>
+        <circle class="arc arc-6" cx="1000" cy="1000" r="884" pathLength="100" stroke-dasharray="9 91"/>
+        <circle class="base" cx="1000" cy="1000" r="1000"/>
+        <circle class="arc arc-7 reverse" cx="1000" cy="1000" r="1000" pathLength="100" stroke-dasharray="14 86"/>
+      </svg>
+    </div>
+    <main class="lock-card" id="lock-card">
+      <header class="lock-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="52" height="52">
+            <defs>
+              <linearGradient id="lock-grad-a" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#lock-grad-a)"/>
+            <path d="M24 10l10.5 4.2v7.1c0 6.4-4.4 11.3-10.5 13.4-6.1-2.1-10.5-7-10.5-13.4v-7.1L24 10z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="24" cy="23" r="2.7" fill="#fff"/><rect x="22.7" y="24.2" width="2.6" height="6.4" rx="1.3" fill="#fff"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">SecureVault</h1>
+          <p class="brand-tagline">Your passwords. Encrypted on this device.</p>
+        </div>
+      </header>
+
+      <p class="lock-notice" id="lock-notice" role="status" hidden></p>
+
+      <section id="lock-loading" class="lock-section" aria-live="polite">
+        <div class="lock-loading"><span class="spinner large" aria-hidden="true"></span><span>Opening SecureVault…</span></div>
+      </section>
+
+      <section id="lock-fatal" class="lock-section" hidden>
+        <div class="alert-box" role="alert"><span data-icon="alert"></span><p id="lock-fatal-text"></p></div>
+      </section>
+
+      <section id="lock-create" class="lock-section" hidden>
+        <h2 class="lock-heading">Create your vault</h2>
+        <p class="lock-text">Choose a master password. It encrypts everything in your vault. SecureVault does not store it and cannot recover it.</p>
+        <form id="create-form" class="form" novalidate>
+          <div class="field">
+            <label for="create-password">Master password</label>
+            <div class="input-group">
+              <input id="create-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" aria-describedby="create-strength" maxlength="256">
+              <button type="button" class="icon-btn in-field" data-pw-toggle="create-password" aria-label="Show password" title="Show password"><span data-icon="eye"></span></button>
+            </div>
+            <div id="create-strength" class="pw-meter" aria-live="polite"></div>
+            <p class="field-error" data-error="password" hidden></p>
+          </div>
+          <div class="field">
+            <label for="create-confirm">Confirm master password</label>
+            <div class="input-group">
+              <input id="create-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Type it again" maxlength="256">
+              <button type="button" class="icon-btn in-field" data-pw-toggle="create-confirm" aria-label="Show confirmation" title="Show password"><span data-icon="eye"></span></button>
+            </div>
+            <p class="field-error" data-error="confirm" hidden></p>
+          </div>
+          <label class="check"><input type="checkbox" id="create-ack" name="ack"><span>I understand that my master password cannot be recovered if I forget it.</span></label>
+          <p class="field-error" data-error="ack" hidden></p>
+          <p class="field-error form-error" data-error="form" role="alert" hidden></p>
+          <button type="submit" class="btn primary block large" id="create-submit">Create vault</button>
+        </form>
+      </section>
+
+      <section id="lock-unlock" class="lock-section" hidden>
+        <h2 class="lock-heading">Welcome back</h2>
+        <p class="lock-text">Enter your master password to decrypt your vault.</p>
+        <form id="unlock-form" class="form" novalidate>
+          <div class="field">
+            <label for="unlock-password">Master password</label>
+            <div class="input-group">
+              <input id="unlock-password" name="password" type="password" autocomplete="current-password" placeholder="Your master password" maxlength="256">
+              <button type="button" class="icon-btn in-field" data-pw-toggle="unlock-password" aria-label="Show password" title="Show password"><span data-icon="eye"></span></button>
+            </div>
+            <p class="field-error" data-error="password" role="alert" hidden></p>
+          </div>
+          <p class="field-error form-error" data-error="form" role="alert" hidden></p>
+          <button type="submit" class="btn primary block large" id="unlock-submit">Unlock vault</button>
+        </form>
+        <div class="lock-help-row">
+          <button type="button" class="link-btn" id="forgot-link" aria-expanded="false" aria-controls="forgot-info">Forgot master password?</button>
+          <button type="button" class="link-btn danger-text" id="lock-reset" hidden>Clear damaged vault data</button>
+        </div>
+        <div id="forgot-info" class="info-box" hidden>
+          <p><strong>SecureVault cannot recover your master password.</strong> The password is never stored. It is the only key to your encrypted vault.</p>
+          <p>If you have an encrypted backup and know its master password, you can restore it. Otherwise, clear the vault and start again.</p>
+        </div>
+      </section>
+
+      <footer class="lock-footer">
+        <span class="lock-badge"><span data-icon="lock"></span> AES-256-GCM</span>
+        <span class="lock-badge"><span data-icon="key"></span> PBKDF2 · 600,000 rounds</span>
+        <span class="lock-badge"><span data-icon="shield-check"></span> 100% offline</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- App shell -->
+  <div id="app-shell" class="app-shell" hidden>
+    <aside id="sidebar" class="sidebar" aria-label="Sidebar">
+      <div class="sidebar-head">
+        <span class="brand-mark small" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="34" height="34">
+            <defs>
+              <linearGradient id="side-grad-a" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#side-grad-a)"/>
+            <path d="M24 10l10.5 4.2v7.1c0 6.4-4.4 11.3-10.5 13.4-6.1-2.1-10.5-7-10.5-13.4v-7.1L24 10z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="24" cy="23" r="2.7" fill="#fff"/><rect x="22.7" y="24.2" width="2.6" height="6.4" rx="1.3" fill="#fff"/>
+          </svg>
+        </span>
+        <span class="sidebar-brand">SecureVault</span>
+        <button type="button" class="icon-btn sidebar-close" id="sidebar-close" aria-label="Close menu"><span data-icon="x"></span></button>
+      </div>
+      <nav class="nav" id="nav" aria-label="Vault sections"></nav>
+      <div class="sidebar-foot">
+        <div class="vault-chip"><span class="chip-dot" aria-hidden="true"></span> Vault unlocked</div>
+        <button type="button" class="btn subtle block" id="sidebar-lock"><span data-icon="lock"></span> Lock now</button>
+      </div>
+    </aside>
+    <div id="sidebar-scrim" class="scrim" hidden></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><span data-icon="menu"></span></button>
+        <span class="topbar-brand">SecureVault</span>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch theme" title="Switch theme"><span data-icon="sun"></span></button>
+          <button type="button" class="icon-btn" id="lock-btn" aria-label="Lock vault" title="Lock vault"><span data-icon="lock"></span></button>
+        </div>
+      </header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+</body>
+</html>
