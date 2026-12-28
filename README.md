@@ -9,6 +9,8 @@ SecureVault is a complete, offline-first password manager for the browser. It ke
 
 It is built with plain HTML, CSS and JavaScript (ES modules) on top of the browser's **Web Crypto API**. There is no framework, no build step, no backend and no account to create.
 
+**Try it online:** [pramanicksuman721.github.io/securevault](https://pramanicksuman721.github.io/securevault/). The web app runs fully in your browser.
+
 ![SecureVault dashboard](docs/screenshots/dashboard-dark.png)
 
 ## Contents
