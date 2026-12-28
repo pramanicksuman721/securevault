@@ -1,6 +1,6 @@
 # SecureVault Privacy Policy
 
-Last updated: 24 December 2026
+Last updated: 28 December 2026
 
 SecureVault is an offline-first password manager that runs entirely in your browser. This policy explains, in plain words, what SecureVault does with your data: **nothing leaves your browser**.
 
@@ -9,9 +9,10 @@ SecureVault is an offline-first password manager that runs entirely in your brow
 SecureVault stores only these two items in your browser's `localStorage` for the site you opened it from:
 
 1. **`securevault.vault.v1`** — one encrypted blob that contains your passwords and secure notes. It includes the encryption parameters (PBKDF2 salt and round count, AES-GCM nonce) and the ciphertext. It does **not** include your master password or any plaintext password, note, title, username or website.
-2. **`securevault.settings.v1`** — small, non-sensitive preferences: theme (`dark` or `light`), auto-lock time in seconds and clipboard clear time in seconds.
+2. **`securevault.settings.v1`** — small, non-sensitive preferences: theme (`dark` or `light`), auto-lock time in seconds, clipboard clear time in seconds and the time of your last backup export.
+3. **Browser cache for offline use** — when you open SecureVault as a web app, a service worker (`sw.js`) stores a copy of the app's own files in the browser's Cache Storage so it opens offline: the page, styles, scripts, fonts, icons and manifest. This cache never holds vault data, passwords, notes, usernames or settings. Clearing this site's data removes it. Inside the Android app the service worker is not used.
 
-Nothing else is stored. There are no cookies, no IndexedDB records, no cache storage entries and no service worker.
+Nothing else is stored. There are no cookies and no IndexedDB records.
 
 ## 2. What SecureVault collects
 
@@ -23,7 +24,7 @@ Nothing else is stored. There are no cookies, no IndexedDB records, no cache sto
 - no third-party scripts, fonts, images or stylesheets (fonts are bundled with the app);
 - no backend server and no API calls.
 
-The app makes **no network requests**. Its Content Security Policy blocks connections (`connect-src 'none'`). Your vault never leaves your device through SecureVault.
+The app makes **no network requests** to send or fetch your data. Its Content Security Policy blocks page connections (`connect-src 'none'`). Your vault never leaves your device through SecureVault. The only network requests are the browser downloading SecureVault's own files from the same website on your first visit and when an update is released. After that, the service worker serves them from the browser cache.
 
 ## 3. How your data is protected
 

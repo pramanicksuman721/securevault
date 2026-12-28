@@ -32,8 +32,12 @@ android/
         │   ├── index.html
         │   ├── styles.css
         │   ├── favicon.svg
+        │   ├── manifest.webmanifest
+        │   ├── sw.js
         │   ├── js/app.js, js/crypto.js, js/vault.js
-        │   └── assets/fonts/*.woff2
+        │   └── assets/
+        │       ├── fonts/*.woff2
+        │       └── icons/*.png
         ├── java/com/suman/securevault/
         │   └── MainActivity.java   WebView shell, local asset server,
         │                           file picker, backup save, clipboard bridge
@@ -55,7 +59,9 @@ android/
   `js/crypto.js` and `js/vault.js` run inside the WebView. `js/app.js` has a few
   small optional hooks: when `window.SecureVaultAndroid` exists, the app uses the
   Android clipboard, the system file picker for export and import, and an idle
-  check on resume. In a normal browser these hooks do nothing.
+  check on resume. In a normal browser these hooks do nothing. The page also
+  skips service worker registration inside the Android shell, because the files
+  are already on the device.
 - **Storage.** The encrypted vault stays in the WebView `localStorage` under
   `securevault.vault.v1`, in the app's private data. It survives closing,
   restarting and rotating the phone. The master password and the key are never
@@ -194,7 +200,7 @@ Checked:
 - The built release APK is signed, and its manifest lists **no permissions**
   (no `android.permission.INTERNET`).
 - The APK contains the bundled web files (`assets/www/...`).
-- `npm test` (35 tests) and `node --check js/app.js` pass after adding the
+- `npm test` (42 tests) and `node --check js/app.js` pass after adding the
   Android hooks.
 
 Not checked:

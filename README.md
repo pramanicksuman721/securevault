@@ -8,7 +8,7 @@
 
 SecureVault is a complete, offline-first password manager for the browser. It keeps your passwords and private notes encrypted with **AES-256-GCM** in this browser, and it never sends your data anywhere.
 
-It is built with plain HTML, CSS and JavaScript (ES modules) on top of the browser's **Web Crypto API**. There is no framework, no build step, no backend and no account to create.
+It is built with plain HTML, CSS and JavaScript (ES modules) on top of the browser's **Web Crypto API**. There is no framework, no build step, no backend and no account to create. You can install it as an app from the browser, with no APK.
 
 **Try it online:** [pramanicksuman721.github.io/securevault](https://pramanicksuman721.github.io/securevault/). The web app runs fully in your browser.
 
@@ -39,6 +39,7 @@ It is built with plain HTML, CSS and JavaScript (ES modules) on top of the brows
 - **Help & Support.** Built-in answers, privacy policy summary and security tips.
 - **User experience.** Loading indicators, success and error toasts, empty-state illustrations, confirmation dialogs, inline form validation, focus-trapped dialogs, keyboard accessibility, reduced-motion support and responsive layouts for desktop, tablet and phone.
 - **Two themes.** Premium dark navy with purple and blue accents, plus a light theme. Fonts are bundled, so the app works offline.
+- **Installable web app.** Open SecureVault in a browser and install it: click the install icon in the address bar in Chrome, Edge or Brave, choose **Install app** in Chrome on Android, or use **Share → Add to Home Screen** in Safari on iPhone and iPad. It opens in its own window. A service worker keeps the app files in the browser, so after the first visit it works offline with no APK and no network.
 
 ## Quick start
 
@@ -65,6 +66,26 @@ Then:
 1. Choose a master password (at least 8 characters). Use something long and unique. SecureVault cannot recover it.
 2. Add your first password from **Dashboard → Add password** or **All Passwords → Add password**.
 3. Try the **Password Generator**, check the **Security Check**, and save a private note in **Secure Notes**.
+
+### Install it as an app (optional)
+
+SecureVault is an installable web app (a PWA). It needs no app store and no APK.
+
+1. Open SecureVault in your browser once while you are online, for example at [pramanicksuman721.github.io/securevault](https://pramanicksuman721.github.io/securevault/) or on your own `http://localhost:3000`.
+2. Install it:
+   - **Chrome, Edge or Brave on a computer:** click the install icon in the address bar, or open the browser menu and choose **Install SecureVault**.
+   - **Chrome on Android:** open the menu and choose **Install app** (or **Add to Home screen**).
+   - **Safari on iPhone or iPad:** tap **Share**, then **Add to Home Screen**.
+3. Open it from your app list or home screen. It runs in its own window.
+
+What changes when you install it:
+
+- **It works offline.** On the first visit, `sw.js` (the service worker) saves a copy of the app's own files in your browser. After that, the app opens with no network connection.
+- **Your vault stays where it was.** It is still stored in this browser on this device. Installing does not sync or upload it.
+- **Updates arrive by themselves.** When a new version is published, the browser downloads the new files the next time you open the app online.
+- **Uninstalling** removes the app window and its offline copy. Your vault stays in the browser unless you clear the site data.
+
+Technical notes: the manifest is `manifest.webmanifest`. The service worker is `sw.js` with cache name `securevault-shell-v1`; bump `CACHE_NAME` in `sw.js` whenever a cached file changes. The worker is registered only over HTTPS or on localhost, and it is skipped inside the Android app (the files are already on the device there).
 
 ### Preview with sample data
 
@@ -100,7 +121,8 @@ SecureVault uses established browser cryptography (Web Crypto API). It does not 
 | Auto-lock | After the chosen time without activity the key and decrypted data are dropped from memory and the master password is needed again. |
 | Visibility | Passwords are hidden by default. One password can be revealed at a time and hides again after 20 seconds. Revealed state is cleared on navigation and lock. |
 | Clipboard | Copy buttons use the asynchronous Clipboard API, with a fallback. Copied values are cleared after the chosen time when the browser allows clipboard access. |
-| Network | No `fetch`, no `XMLHttpRequest`, no WebSocket, no external fonts or scripts. The page's Content Security Policy sets `connect-src 'none'` and `script-src 'self'`. |
+| Network | No `fetch`, no `XMLHttpRequest`, no WebSocket, no external fonts or scripts. The page's Content Security Policy sets `connect-src 'none'`, `script-src 'self'` and `worker-src 'self'`. |
+| Offline copy (service worker) | `sw.js` saves a copy of the app's own files (page, styles, scripts, fonts, icons and manifest) in the browser's cache, so the app opens offline. It never caches vault data, never reads passwords, and ignores requests to other websites. |
 | Backup | Exported backups contain the same encrypted blob (still encrypted). Import checks the file structure, rejects broken files and needs the backup's master password. |
 | Logs | The app writes nothing sensitive to the console. |
 
@@ -152,10 +174,11 @@ See [PRIVACY.md](PRIVACY.md) for the privacy policy.
 npm test
 ```
 
-This runs the Node test runner (`node --test`). 35 tests cover:
+This runs the Node test runner (`node --test`). 42 tests cover:
 
 - **Cryptography (`tests/crypto.test.mjs`):** Base64 helpers, random bytes, unbiased random integers, non-extractable key, encrypt/decrypt round-trip, tamper detection, wrong-password rejection, unique salt and nonce per vault, default 600,000 iterations, blob validation, password strength analysis, generator length and character sets, exclude-similar, uniqueness, option validation and entropy estimates.
-- **Vault logic (`tests/vault.test.mjs`):** Item and note validation, add/edit/delete/favourite, password-changed date tracking, search and filters, weak/reused/outdated/duplicate/missing analysis, health score, backups (encrypted only, rejects broken files), data cleaning, settings validation, master password change (old password rejected, new password works), idle timer behaviour.
+- **Vault logic (`tests/vault.test.mjs`):** Item and note validation, add/edit/delete/favourite, password-changed date tracking, search and filters, weak/reused/outdated/duplicate/missing analysis, health score, backups (encrypted only, rejects broken files), data cleaning, settings validation, backup reminder timing, master password change (old password rejected, new password works), idle timer behaviour.
+- **Installable web app (`tests/pwa.test.mjs`):** Manifest fields and that every icon file exists at the listed size, every file in the service worker's offline list exists and stays local, the worker only handles same-site GET requests, the page links the manifest and allows the worker in its security policy, the app registers the worker but skips it in the Android shell, the local server sends the right manifest type, and the Android asset copies match the root files.
 
 ### Browser checks
 
@@ -175,7 +198,9 @@ The app was run in Chromium via Playwright and tested end to end:
 - Keyboard: focus moves into dialogs, Tab and Shift+Tab stay inside the dialog, Escape closes it and returns focus to the button that opened it.
 - Responsive: all pages have no horizontal overflow at 390 px wide; desktop screenshots were taken at 1440 × 900.
 
-Not tested: Firefox, Safari, real phones and tablets, screen readers, and an on-device Android build (see below).
+- Installable web app: the app loaded from a local server, the service worker became active and cached the 15 app files, then the server was stopped. A reload still opened the app (title, lock screen, styles and fonts) with no network.
+
+Not tested: the install prompt itself in Chrome, Edge, Safari or on a real phone; Firefox; screen readers; and an on-device Android build (see below).
 
 ## Project structure
 
@@ -184,14 +209,18 @@ securevault/
 ├── index.html              Page shell, lock screen, app shell, modals and toast roots
 ├── styles.css              Themes, components, animations and responsive layouts
 ├── favicon.svg             Shield icon
+├── manifest.webmanifest    Web app manifest (name, icons, standalone display)
+├── sw.js                   Service worker: caches the app files for offline use
 ├── js/
 │   ├── crypto.js           PBKDF2, AES-GCM, strength estimate, secure generator, backup blob helpers
 │   ├── vault.js            Items, notes, search, security analysis, backup files, settings, idle timer
 │   └── app.js              State, routing, views, dialogs, events and persistence
 ├── assets/fonts/           Bundled Manrope, Space Grotesk and JetBrains Mono (SIL OFL 1.1)
+├── assets/icons/           App icons for install and home screen (192, 512, maskable, Apple touch)
 ├── docs/screenshots/       Real screenshots of the running app
 ├── tests/
 │   ├── crypto.test.mjs
+│   ├── pwa.test.mjs
 │   └── vault.test.mjs
 ├── server.mjs              Zero-dependency static server (Node 18+)
 ├── package.json            npm start and npm test scripts
@@ -205,7 +234,8 @@ securevault/
 ## Storage and migrations
 
 - `securevault.vault.v1` — the encrypted vault blob.
-- `securevault.settings.v1` — non-sensitive settings: theme, auto-lock seconds, clipboard clear seconds.
+- `securevault.settings.v1` — non-sensitive settings: theme, auto-lock seconds, clipboard clear seconds and the last backup time.
+- `securevault-shell-v1` — Cache Storage kept by `sw.js`: a copy of the app's own files for offline use. It holds no vault data.
 
 The `version` fields in the vault blob, backup file and decrypted data are checked on load. Unknown versions and unsupported KDF or cipher settings are rejected with a clear message. Decrypted data is normalised by `sanitizeVault()` (missing fields filled, invalid entries dropped, unknown categories mapped to "Other"), which acts as a migration step for data saved by older builds.
 

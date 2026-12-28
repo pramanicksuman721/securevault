@@ -2458,6 +2458,19 @@ function showFatal(message) {
   document.getElementById('lock-fatal-text').textContent = message;
 }
 
+function registerOfflineWorker() {
+  // The Android shell already keeps every file on the device and has no network permission.
+  if (globalThis.SecureVaultAndroid) return;
+  if (!('serviceWorker' in navigator) || !globalThis.isSecureContext) return;
+  const start = () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {
+      // The offline copy is optional. The app still works without it.
+    });
+  };
+  if (document.readyState === 'complete') start();
+  else globalThis.addEventListener('load', start, { once: true });
+}
+
 function boot() {
   hydrateStaticIcons();
   renderNav();
@@ -2466,6 +2479,7 @@ function boot() {
   bindStaticEvents();
   bindLockStage();
   bindLockScreen();
+  registerOfflineWorker();
 
   idleTimer = V.createIdleTimer({
     getTimeoutMs: () => state.settings.autoLockSeconds * 1000,
