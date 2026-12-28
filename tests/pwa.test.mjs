@@ -62,6 +62,40 @@ test('service worker caches every app file and stays on the same site', () => {
   assert.match(sw, /url\.origin !== self\.location\.origin/);
 });
 
+test('new service worker waits for the Reload button instead of taking over', () => {
+  const sw = read('sw.js');
+  const installBlock = sw.match(/addEventListener\('install'[\s\S]*?\n\}\);/);
+  assert.ok(installBlock, 'install handler not found');
+  assert.doesNotMatch(installBlock[0], /skipWaiting/, 'a new worker must not skip waiting on install');
+  assert.match(sw, /addEventListener\('message'/);
+  assert.match(sw, /event\.data\.type === 'SKIP_WAITING'/);
+  const messageBlock = sw.match(/addEventListener\('message'[\s\S]*?\n\}\);/);
+  assert.match(messageBlock[0], /self\.skipWaiting\(\)/);
+});
+
+test('update bar is in the page and the app waits for the user to reload', () => {
+  const html = read('index.html');
+  assert.match(html, /id="update-bar"[^>]*\bhidden\b/);
+  assert.match(html, /A new version of SecureVault is ready\./);
+  assert.match(html, /<button[^>]*id="update-reload"[^>]*>Reload<\/button>/);
+
+  const app = read('js/app.js');
+  assert.match(app, /updatefound/);
+  assert.match(app, /worker\.state === 'installed' && navigator\.serviceWorker\.controller/);
+  assert.match(app, /addEventListener\('controllerchange'/);
+  assert.match(app, /if \(reloadRequested\) globalThis\.location\.reload\(\)/);
+  assert.match(app, /waiting\.postMessage\(\{ type: 'SKIP_WAITING' \}\)/);
+});
+
+test('README explains the cache version rule and names the current cache', () => {
+  const readme = read('README.md');
+  assert.match(readme, /Cache version rule/);
+  assert.match(readme, /bump the number in `CACHE_NAME`/i);
+  assert.match(readme, /Never reuse an old name/);
+  const name = read('sw.js').match(/const CACHE_NAME = '(securevault-shell-v\d+)'/)[1];
+  assert.ok(readme.includes(name), `README should mention the current cache name ${name}`);
+});
+
 test('page links the manifest and allows the worker under the CSP', () => {
   const html = read('index.html');
   assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/);
@@ -84,6 +118,8 @@ test('app registers the service worker but skips it inside the Android shell', (
   assert.match(app, /if \(globalThis\.SecureVaultAndroid\) return;/);
   assert.match(app, /'serviceWorker' in navigator/);
   assert.match(app, /registerOfflineWorker\(\);/);
+  assert.ok(app.includes("getElementById('update-bar')"));
+  assert.ok(app.includes("getElementById('update-reload')"));
 });
 
 test('local server sends the manifest with the right file type', () => {

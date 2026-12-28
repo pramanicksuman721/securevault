@@ -7,11 +7,13 @@
  *   - no vault data (passwords, notes, usernames) ever goes into the cache;
  *   - no request to another website is touched.
  *
- * IMPORTANT: bump CACHE_NAME below whenever any file in APP_SHELL changes, so
- * browsers pick up the new files. Old caches are deleted when the new worker starts.
+ * UPDATES: bump CACHE_NAME below whenever any file in APP_SHELL changes or the
+ * list changes, so browsers download the new files. A new worker does not take
+ * over by itself: it waits until the open page asks it to start (the user
+ * clicked the "Reload" button in the update bar). Then old caches are deleted.
  */
 
-const CACHE_NAME = 'securevault-shell-v1';
+const CACHE_NAME = 'securevault-shell-v2';
 
 // Files that make up the app. All paths are relative to this file.
 const APP_SHELL = [
@@ -32,16 +34,22 @@ const APP_SHELL = [
   'assets/icons/apple-touch-icon.png',
 ];
 
-// Save the app files, then take over right away.
+// Save the app files. The worker then waits: it starts only when the page
+// sends "SKIP_WAITING" (after the user clicks Reload).
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
   );
 });
 
-// Delete caches from older versions.
+// The page asks the waiting worker to start. skipWaiting() must stay inside
+// this message handler, never in "install", or open pages would switch
+// versions without asking.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+// Delete caches from older versions, then take over the open pages.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()

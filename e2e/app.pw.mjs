@@ -1,4 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Browser tests for the main SecureVault flows.
 // Every test starts with an empty browser, so each one creates its own test vault.
@@ -101,7 +106,6 @@ test('show the backup reminder and clear it after an export', async ({ page }) =
   await expect(lastBackup).not.toContainText('Never');
 
   // The backup file holds the encrypted vault only, not a password in plain text.
-  const { readFile } = await import('node:fs/promises');
   const backup = JSON.parse(await readFile(await download.path(), 'utf8'));
   expect(backup.format).toBe('securevault-backup');
   expect(JSON.stringify(backup)).not.toContain(STRONG_PASSWORD);
@@ -126,4 +130,62 @@ test('reload the app while offline', async ({ page, context }) => {
   expect(styles).toBeGreaterThan(0);
 
   await context.setOffline(false);
+});
+
+test('show the update bar when a newer version is ready and reload on click', async ({ page }) => {
+  // Serve a temporary copy of the app, so the test can change sw.js like a new release would.
+  const repo = dirname(dirname(fileURLToPath(import.meta.url)));
+  const dir = await mkdtemp(join(tmpdir(), 'securevault-update-'));
+  const port = 4187;
+  const base = `http://127.0.0.1:${port}/`;
+  let server;
+  try {
+    for (const rel of ['index.html', 'styles.css', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'server.mjs', 'js', 'assets']) {
+      await cp(join(repo, rel), join(dir, rel), { recursive: true });
+    }
+    server = spawn(process.execPath, ['server.mjs'], {
+      cwd: dir,
+      env: { ...process.env, PORT: String(port) },
+      stdio: 'ignore',
+    });
+    await expect.poll(async () => {
+      try {
+        return (await fetch(base)).status;
+      } catch {
+        return 0;
+      }
+    }, { timeout: 15_000 }).toBe(200);
+
+    // First visit: the worker saves the current version, and no bar is shown.
+    await page.goto(base);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    const bar = page.locator('#update-bar');
+    await expect(bar).toBeHidden();
+
+    // Publish a new version: same files, new cache name.
+    const oldSw = await readFile(join(dir, 'sw.js'), 'utf8');
+    expect(oldSw).toMatch(/securevault-shell-v\d+/);
+    await writeFile(join(dir, 'sw.js'), oldSw.replace(/securevault-shell-v\d+/, 'securevault-shell-v99'));
+
+    // Ask the browser to check for a new worker. It installs and waits.
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration.update();
+    });
+    await expect(bar).toBeVisible({ timeout: 10_000 });
+    await expect(bar).toContainText('A new version of SecureVault is ready.');
+
+    // The page stays on the old copy until the user clicks Reload.
+    await expect(page.locator('#lock-create')).toBeVisible();
+
+    await Promise.all([page.waitForEvent('load'), page.locator('#update-reload').click()]);
+
+    await expect(bar).toBeHidden();
+    await expect(page.locator('#lock-create')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(['securevault-shell-v99']);
+  } finally {
+    server?.kill();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

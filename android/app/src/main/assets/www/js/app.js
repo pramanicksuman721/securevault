@@ -2462,8 +2462,56 @@ function registerOfflineWorker() {
   // The Android shell already keeps every file on the device and has no network permission.
   if (globalThis.SecureVaultAndroid) return;
   if (!('serviceWorker' in navigator) || !globalThis.isSecureContext) return;
+
+  const bar = document.getElementById('update-bar');
+  const reloadBtn = document.getElementById('update-reload');
+  let reloadRequested = false;
+
+  // A newer worker is installed and waiting. Show the bar and let the user choose
+  // when to switch; open forms and the unlocked vault are not thrown away.
+  const showUpdateBar = (worker) => {
+    if (!bar || !worker) return;
+    if (reloadBtn) reloadBtn.disabled = false;
+    bar.hidden = false;
+  };
+
+  if (reloadBtn) {
+    reloadBtn.addEventListener('click', () => {
+      reloadBtn.disabled = true;
+      navigator.serviceWorker.getRegistration().then((registration) => {
+        const waiting = registration && registration.waiting;
+        if (!waiting) {
+          globalThis.location.reload();
+          return;
+        }
+        reloadRequested = true;
+        waiting.postMessage({ type: 'SKIP_WAITING' });
+      }).catch(() => globalThis.location.reload());
+    });
+  }
+
+  // Reload only after the user clicked Reload. The first install also fires this
+  // event (clients.claim), and that must not reload the page.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadRequested) globalThis.location.reload();
+  });
+
   const start = () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {
+    navigator.serviceWorker.register('sw.js').then((registration) => {
+      // A newer worker may already be waiting, for example after a page reload.
+      if (registration.waiting && navigator.serviceWorker.controller) showUpdateBar(registration.waiting);
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          // "installed" while an old worker still controls this page means a newer
+          // version is ready and waiting for the user.
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBar(registration.waiting || worker);
+          }
+        });
+      });
+    }).catch(() => {
       // The offline copy is optional. The app still works without it.
     });
   };

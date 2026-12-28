@@ -44,8 +44,11 @@ screen flow (create vault, add/edit/delete, lock, backup, offline), update
 ## Change the web app
 
 1. Edit the files in the project root: `index.html`, `styles.css` and `js/`.
-2. Run `npm test`.
-3. Copy the web files into the Android project:
+2. If you changed a cached file or the offline file list (`APP_SHELL` in
+   `sw.js`), bump the number in `CACHE_NAME` there by one. See the cache
+   version rule in the README. Without the bump, users keep the old files.
+3. Run `npm test` and `npm run test:e2e`.
+4. Copy the web files into the Android project:
 
    ```bash
    bash android/sync-web.sh
@@ -54,7 +57,7 @@ screen flow (create vault, add/edit/delete, lock, backup, offline), update
    The files in `android/app/src/main/assets/www/` must stay the same as the
    files in the root.
 
-4. Check the screens you changed in a browser, on a desktop size and a phone
+5. Check the screens you changed in a browser, on a desktop size and a phone
    size (390 px wide).
 
 ## Send a change

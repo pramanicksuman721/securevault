@@ -2795,3 +2795,38 @@ kbd {
     justify-content: center;
   }
 }
+
+/* Service worker update notice */
+.update-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  font-size: 0.92rem;
+}
+.update-bar[hidden] {
+  display: none;
+}
+.update-bar-text {
+  line-height: 1.4;
+}
+.update-bar .btn {
+  flex: none;
+  padding: 8px 16px;
+}
+@media (max-width: 640px) {
+  .update-bar {
+    bottom: 76px;
+  }
+}

@@ -19,6 +19,12 @@
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
   <div id="modal-root"></div>
 
+  <!-- Update notice: shown by js/app.js when a newer offline copy is ready -->
+  <div id="update-bar" class="update-bar" role="status" aria-live="polite" hidden>
+    <span class="update-bar-text">A new version of SecureVault is ready.</span>
+    <button type="button" class="btn primary" id="update-reload">Reload</button>
+  </div>
+
   <!-- Lock screen -->
   <div id="lock-screen" class="lock-screen">
     <div class="lock-stage" id="lock-stage" aria-hidden="true">
