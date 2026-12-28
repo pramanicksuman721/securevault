@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { KDF_ITERATIONS, VaultError, createVaultBlob } from '../js/crypto.js';
 import {
   AUTO_LOCK_OPTIONS,
+  BACKUP_REMINDER_DAYS,
   CATEGORIES,
   DEFAULT_SETTINGS,
   NOTE_CATEGORIES,
@@ -12,6 +13,7 @@ import {
   addItem,
   addNote,
   analyzeVault,
+  backupStatus,
   changeMasterPassword,
   createBackup,
   createEmptyVault,
@@ -386,12 +388,32 @@ test('sanitizeSettings falls back to safe defaults', () => {
     theme: 'light',
     autoLockSeconds: 900,
     clipboardSeconds: 0,
+    lastBackupAt: null,
   });
   assert.equal(sanitizeSettings({ theme: 'neon' }).theme, 'dark');
   assert.equal(sanitizeSettings({ autoLockSeconds: 7 }).autoLockSeconds, DEFAULT_SETTINGS.autoLockSeconds);
   assert.equal(sanitizeSettings({ clipboardSeconds: 99 }).clipboardSeconds, DEFAULT_SETTINGS.clipboardSeconds);
   assert.equal(DEFAULT_SETTINGS.autoLockSeconds, 300);
   assert.ok(AUTO_LOCK_OPTIONS.some((option) => option.seconds === 0));
+  assert.equal(sanitizeSettings({ lastBackupAt: '2026-03-20T12:00:00.000Z' }).lastBackupAt, '2026-03-20T12:00:00.000Z');
+  assert.equal(sanitizeSettings({ lastBackupAt: 'not a date' }).lastBackupAt, null);
+  assert.equal(sanitizeSettings({ lastBackupAt: 12345 }).lastBackupAt, null);
+});
+
+test('backupStatus reminds when there is no backup or the last one is old', () => {
+  const now = new Date('2026-03-31T12:00:00.000Z');
+  assert.equal(BACKUP_REMINDER_DAYS, 30);
+  // Never backed up, or unreadable date.
+  assert.deepEqual(backupStatus(DEFAULT_SETTINGS, now), { due: true, never: true, days: null });
+  assert.deepEqual(backupStatus({ lastBackupAt: 'bad' }, now), { due: true, never: true, days: null });
+  assert.deepEqual(backupStatus(null, now), { due: true, never: true, days: null });
+  // Recent backup: no reminder.
+  assert.deepEqual(backupStatus({ lastBackupAt: '2026-03-20T12:00:00.000Z' }, now), { due: false, never: false, days: 11 });
+  // Exactly 30 days old and older: reminder.
+  assert.deepEqual(backupStatus({ lastBackupAt: '2026-03-01T11:00:00.000Z' }, now), { due: true, never: false, days: 30 });
+  assert.deepEqual(backupStatus({ lastBackupAt: '2026-01-01T12:00:00.000Z' }, now), { due: true, never: false, days: 89 });
+  // A future date (clock changed) does not break: show no reminder, zero days.
+  assert.deepEqual(backupStatus({ lastBackupAt: '2026-04-05T12:00:00.000Z' }, now), { due: false, never: false, days: 0 });
 });
 
 /* --------------------------- master password -------------------------- */

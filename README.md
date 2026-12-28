@@ -30,7 +30,7 @@ It is built with plain HTML, CSS and JavaScript (ES modules) on top of the brows
 ## Features
 
 - **Master password vault.** Create a vault with one master password. Nothing opens without it. Wrong passwords, changed vault data and broken backups are rejected by AES-GCM authentication.
-- **Dashboard.** Total saved passwords, strong passwords, weak passwords, reused passwords, favourite credentials, recently added passwords and a security health score (0–100), all with links into the right page.
+- **Dashboard.** Total saved passwords, strong passwords, weak passwords, reused passwords, favourite credentials, recently added passwords and a security health score (0–100), all with links into the right page. A backup reminder shows when the vault has never been exported or the last backup is more than 30 days old.
 - **Password vault.** Add, edit and delete passwords with name, website, username or email, password, category, notes, favourite flag and creation date. Search instantly, filter by category, copy usernames and passwords, reveal a password for 20 seconds, open the saved website and mark favourites.
 - **Password generator.** Length slider (8–64), upper case, lower case, numbers, symbols, "exclude similar characters", 1–10 passwords at a time, copy buttons and a strength indicator. Uses `crypto.getRandomValues` with rejection sampling.
 - **Security Check.** Local analysis that finds weak passwords, reused passwords, passwords older than 180 days, duplicate credentials and missing website or username. Shows a health score, an explanation of each issue and one-click editing. Passwords are never sent to a third-party service.

@@ -1019,6 +1019,19 @@ function dashboardView() {
         <span class="stat-foot">${esc(card.foot)}</span>
       </a>`).join('');
 
+  const backup = V.backupStatus(state.settings);
+  const hasVaultData = report.totalItems + report.totalNotes > 0;
+  const backupHtml = hasVaultData && backup.due
+    ? `<section class="backup-note card" aria-label="Backup reminder">
+        <span class="backup-note-icon" aria-hidden="true">${icon('download')}</span>
+        <div class="backup-note-text">
+          <strong>${backup.never ? 'No backup saved yet' : `Last backup was ${backup.days === 1 ? '1 day' : `${backup.days} days`} ago`}</strong>
+          <span>If this browser data is cleared, your vault is lost. Save an encrypted backup file and keep it safe.</span>
+        </div>
+        <button type="button" class="btn subtle" data-action="export-vault">${icon('download')} Export backup</button>
+      </section>`
+    : '';
+
   return `${pageHead('Dashboard', 'Your passwords and their safety at a glance.')}
     <section class="dash-hero card">
       <div class="dash-hero-text">
@@ -1035,6 +1048,7 @@ function dashboardView() {
         <p class="score-caption">Security health · <strong>${esc(report.grade)}</strong></p>
       </div>
     </section>
+    ${backupHtml}
     <section class="stat-grid" aria-label="Vault summary">${statCards}</section>
     <div class="dash-columns">
       <section class="card">
@@ -1562,6 +1576,7 @@ function settingsView() {
           <div><dt>Secure notes</dt><dd>${state.data.notes.length}</dd></div>
           <div><dt>Vault created</dt><dd>${esc(formatDate(state.blob?.createdAt || state.data.createdAt))}</dd></div>
           <div><dt>Last saved</dt><dd>${esc(timeAgo(state.blob?.updatedAt || state.data.updatedAt))}</dd></div>
+          <div><dt>Last backup</dt><dd>${state.settings.lastBackupAt ? `${esc(formatDate(state.settings.lastBackupAt))} (${esc(timeAgo(state.settings.lastBackupAt))})` : 'Never'}</dd></div>
           <div><dt>Encryption</dt><dd>AES-256-GCM (Web Crypto)</dd></div>
           <div><dt>Key derivation</dt><dd>PBKDF2-HMAC-SHA-256 · ${Number(state.blob?.kdf?.iterations || C.KDF_ITERATIONS).toLocaleString('en-US')} rounds</dd></div>
           <div><dt>Storage</dt><dd>This browser only (localStorage)</dd></div>
@@ -2022,6 +2037,12 @@ function openChangeMasterModal() {
   });
 }
 
+function recordBackupSaved() {
+  state.settings.lastBackupAt = new Date().toISOString();
+  saveSettings();
+  if (state.data && (state.route === 'dashboard' || state.route === 'settings')) renderRoute({ preserveScroll: true });
+}
+
 function exportVault() {
   try {
     const backup = V.createBackup(state.blob);
@@ -2032,6 +2053,7 @@ function exportVault() {
     if (native && typeof native.saveBackup === 'function') {
       // Android shell: the system file picker saves the backup file.
       native.saveBackup(filename, json);
+      recordBackupSaved();
       return;
     }
     const file = new Blob([json], { type: 'application/json' });
@@ -2045,6 +2067,7 @@ function exportVault() {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     toast(`Encrypted backup downloaded: ${filename}`, 'success');
+    recordBackupSaved();
   } catch {
     toast('Could not create the backup file.', 'error');
   }

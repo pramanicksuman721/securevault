@@ -14,6 +14,7 @@ export const NOTE_CATEGORIES = ['Personal', 'Work', 'Finance', 'Ideas', 'Other']
 
 export const OUTDATED_DAYS = 180;
 export const RECENT_DAYS = 7;
+export const BACKUP_REMINDER_DAYS = 30;
 
 export const AUTO_LOCK_OPTIONS = [
   { label: '1 minute', seconds: 60 },
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'dark',
   autoLockSeconds: 300,
   clipboardSeconds: 20,
+  lastBackupAt: null,
 });
 
 export const MASTER_PASSWORD_MIN_LENGTH = 8;
@@ -554,7 +556,21 @@ export function sanitizeSettings(raw) {
   const clipboardSeconds = CLIPBOARD_OPTIONS.some((option) => option.seconds === source.clipboardSeconds)
     ? source.clipboardSeconds
     : DEFAULT_SETTINGS.clipboardSeconds;
-  return { theme, autoLockSeconds, clipboardSeconds };
+  const lastBackupAt = isoOr(source.lastBackupAt, null);
+  return { theme, autoLockSeconds, clipboardSeconds, lastBackupAt };
+}
+
+/**
+ * Tells the dashboard whether to show the backup reminder.
+ * due is true when no backup was saved yet, or when the last one is
+ * BACKUP_REMINDER_DAYS days old or more.
+ */
+export function backupStatus(settings, now = new Date()) {
+  const source = settings && typeof settings === 'object' ? settings : {};
+  const last = typeof source.lastBackupAt === 'string' ? Date.parse(source.lastBackupAt) : NaN;
+  if (!Number.isFinite(last)) return { due: true, never: true, days: null };
+  const days = Math.max(0, Math.floor((timeOf(now) - last) / 86400000));
+  return { due: days >= BACKUP_REMINDER_DAYS, never: false, days };
 }
 
 /* ------------------------------- idle timer --------------------------- */
