@@ -89,9 +89,9 @@ Technical notes: the manifest is `manifest.webmanifest`. The service worker is `
 
 #### Cache version rule (for updates)
 
-`sw.js` keeps the offline copy in a cache named by `CACHE_NAME` (`securevault-shell-v2` now). Browsers keep serving the files in that cache until a worker with a different name takes over.
+`sw.js` keeps the offline copy in a cache named by `CACHE_NAME` (`securevault-shell-v3` now). Browsers keep serving the files in that cache until a worker with a different name takes over.
 
-- Change any cached file, or the `APP_SHELL` list: bump the number in `CACHE_NAME` by one (`v2` → `v3`).
+- Change any cached file, or the `APP_SHELL` list: bump the number in `CACHE_NAME` by one (`v3` → `v4`).
 - Add a new app file: add it to `APP_SHELL` and bump `CACHE_NAME`.
 - Never reuse an old name.
 
@@ -184,11 +184,11 @@ See [PRIVACY.md](PRIVACY.md) for the privacy policy.
 npm test
 ```
 
-This runs the Node test runner (`node --test`). 45 tests cover:
+This runs the Node test runner (`node --test`). 46 tests cover:
 
 - **Cryptography (`tests/crypto.test.mjs`):** Base64 helpers, random bytes, unbiased random integers, non-extractable key, encrypt/decrypt round-trip, tamper detection, wrong-password rejection, unique salt and nonce per vault, default 600,000 iterations, blob validation, password strength analysis, generator length and character sets, exclude-similar, uniqueness, option validation and entropy estimates.
 - **Vault logic (`tests/vault.test.mjs`):** Item and note validation, add/edit/delete/favourite, password-changed date tracking, search and filters, weak/reused/outdated/duplicate/missing analysis, health score, backups (encrypted only, rejects broken files), data cleaning, settings validation, backup reminder timing, master password change (old password rejected, new password works), idle timer behaviour.
-- **Installable web app (`tests/pwa.test.mjs`):** Manifest fields and that every icon file exists at the listed size, every file in the service worker's offline list exists and stays local, the worker only handles same-site GET requests, the page links the manifest and allows the worker in its security policy, a new worker waits for the Reload message instead of taking over, the update bar is in the page and the app only reloads after a click, the README explains the cache version rule and names the current cache, the app registers the worker but skips it in the Android shell, the local server sends the right manifest type, and the Android asset copies match the root files.
+- **Installable web app (`tests/pwa.test.mjs`):** Manifest fields and that every icon file exists at the listed size, every file in the service worker's offline list exists and stays local, the worker only handles same-site GET requests, the page links the manifest and allows the worker in its security policy, a new worker waits for the Reload message instead of taking over, the update bar is in the page and the app only reloads after a click, the README explains the cache version rule and names the current cache, version numbers agree in package.json, the app and Android, the app registers the worker but skips it in the Android shell, the local server sends the right manifest type, and the Android asset copies match the root files.
 
 ### Browser tests (Playwright)
 
@@ -202,13 +202,15 @@ npm run test:e2e
 
 `playwright.config.js` starts the local server on port 4173 and stops it afterwards. To use a browser that is already installed, set `PW_CHANNEL=msedge` (or `chrome`).
 
-The 5 browser tests cover:
+The 7 browser tests cover:
 
 - **Create, add, edit, delete:** create a vault, add a password, see it in the list, edit its name and password, delete it with confirmation, and check the empty state.
 - **Lock and unlock:** lock the vault, check that a wrong master password is refused, and unlock again with the right one.
 - **Backup reminder:** see the reminder, export the backup, check that the reminder goes away and the date shows in Settings, and check that the downloaded file is encrypted and holds no plain text.
 - **Offline reload:** wait for the service worker, cut the network, reload, and check that the app opens with its styles.
 - **Update notice:** serve a temporary copy of the app, change the cache name, ask the browser to check for updates, check that the bar says a new version is ready, click **Reload**, and check that the page reloads with the new cache in use.
+- **Android export:** act like the Android shell, click Export backup, check that the reminder stays until the shell reports the result, keep it on a failed save, and clear it only on success.
+- **New vault after clear:** export a backup, clear the vault, create a new vault, and check that the reminder says "No backup saved yet" again.
 
 GitHub Actions runs these tests on every push in the `browser` job of `.github/workflows/test.yml`, next to the unit tests.
 
@@ -270,7 +272,7 @@ securevault/
 
 - `securevault.vault.v1` — the encrypted vault blob.
 - `securevault.settings.v1` — non-sensitive settings: theme, auto-lock seconds, clipboard clear seconds and the last backup time.
-- `securevault-shell-v2` — Cache Storage kept by `sw.js`: a copy of the app's own files for offline use. It holds no vault data. Older cache names (such as `securevault-shell-v1`) are deleted when a new worker starts.
+- `securevault-shell-v3` — Cache Storage kept by `sw.js`: a copy of the app's own files for offline use. It holds no vault data. Older cache names (such as `securevault-shell-v1` and `securevault-shell-v2`) are deleted when a new worker starts.
 
 The `version` fields in the vault blob, backup file and decrypted data are checked on load. Unknown versions and unsupported KDF or cipher settings are rejected with a clear message. Decrypted data is normalised by `sanitizeVault()` (missing fields filled, invalid entries dropped, unknown categories mapped to "Other"), which acts as a migration step for data saved by older builds.
 

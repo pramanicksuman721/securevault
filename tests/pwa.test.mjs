@@ -87,6 +87,17 @@ test('update bar is in the page and the app waits for the user to reload', () =>
   assert.match(app, /waiting\.postMessage\(\{ type: 'SKIP_WAITING' \}\)/);
 });
 
+test('version numbers agree across package.json, the web app and Android', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const gradle = read('android/app/build.gradle.kts');
+  const gradleVersion = gradle.match(/versionName = "([0-9.]+)"/)?.[1];
+  const gradleCode = gradle.match(/versionCode = (\d+)/)?.[1];
+  assert.ok(gradleVersion, 'versionName not found in build.gradle.kts');
+  assert.equal(pkg.version, gradleVersion, 'package.json version must match the Android app version');
+  assert.equal(gradleCode, '2', 'versionCode should be 2 for the 1.1.0 build');
+  assert.ok(read('js/app.js').includes(`const APP_VERSION = '${gradleVersion}'`), 'app.js APP_VERSION must match');
+});
+
 test('README explains the cache version rule and names the current cache', () => {
   const readme = read('README.md');
   assert.match(readme, /Cache version rule/);

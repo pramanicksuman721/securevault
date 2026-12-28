@@ -11,13 +11,17 @@ import { fileURLToPath } from 'node:url';
 const MASTER = 'MasterPass-9!x';
 const STRONG_PASSWORD = 'Tr0ub4dor&3-ExampleMail-2026';
 
-async function createVault(page) {
-  await page.goto('/');
+async function submitCreateForm(page) {
   await page.locator('#create-password').fill(MASTER);
   await page.locator('#create-confirm').fill(MASTER);
   await page.locator('#create-ack').check();
   await page.locator('#create-submit').click();
   await expect(page.locator('#app-shell')).toBeVisible();
+}
+
+async function createVault(page) {
+  await page.goto('/');
+  await submitCreateForm(page);
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
 
@@ -130,6 +134,72 @@ test('reload the app while offline', async ({ page, context }) => {
   expect(styles).toBeGreaterThan(0);
 
   await context.setOffline(false);
+});
+
+test('Android export: the reminder waits for the save result and clears only on success', async ({ page }) => {
+  // Pretend to be the Android shell. The app must not assume the save worked.
+  await page.addInitScript(() => {
+    window.SecureVaultAndroid = {
+      saveBackup(name, json) {
+        window.__savedBackup = { name, json };
+      },
+      copyText() {},
+      clearClipboardIf() {},
+    };
+  });
+  await createVault(page);
+  await addPassword(page, { name: 'Example Mail' });
+  await openNav(page, 'Dashboard');
+  const reminder = page.locator('.backup-note');
+  await expect(reminder).toBeVisible();
+
+  // Export goes to the native file picker. The reminder must stay for now.
+  await reminder.getByRole('button', { name: 'Export backup' }).click();
+  const saved = await page.evaluate(() => window.__savedBackup);
+  expect(saved.name).toMatch(/^securevault-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(JSON.parse(saved.json).format).toBe('securevault-backup');
+  await expect(reminder).toBeVisible();
+
+  // The user cancels the picker: the save failed, so the reminder stays.
+  await page.evaluate(() => window.SecureVaultNative.backupResult(false, 'Backup not saved.'));
+  await expect(reminder).toBeVisible();
+  await openNav(page, 'Settings');
+  await expect(page.locator('.info-list div', { hasText: 'Last backup' })).toContainText('Never');
+
+  // Export again and report success: now the reminder goes away.
+  await openNav(page, 'Dashboard');
+  await reminder.getByRole('button', { name: 'Export backup' }).click();
+  await page.evaluate(() => window.SecureVaultNative.backupResult(true, 'Encrypted backup saved.'));
+  await expect(reminder).toBeHidden();
+  await openNav(page, 'Settings');
+  await expect(page.locator('.info-list div', { hasText: 'Last backup' })).not.toContainText('Never');
+});
+
+test('new vault after Clear vault shows the backup reminder again', async ({ page }) => {
+  await createVault(page);
+  await addPassword(page, { name: 'Example Mail' });
+  await openNav(page, 'Dashboard');
+  const reminder = page.locator('.backup-note');
+  const downloadPromise = page.waitForEvent('download');
+  await reminder.getByRole('button', { name: 'Export backup' }).click();
+  await downloadPromise;
+  await expect(reminder).toBeHidden();
+
+  // Clear the vault. Settings stay, but the backup date belongs to the old vault.
+  await openNav(page, 'Settings');
+  await page.getByRole('button', { name: 'Clear vault' }).click();
+  await page.locator('#confirm-text').fill('DELETE');
+  await page.locator('[data-confirm="ok"]').click();
+  await expect(page.locator('#lock-create')).toBeVisible();
+
+  await submitCreateForm(page);
+  await openNav(page, 'Dashboard');
+  await addPassword(page, { name: 'Second Mail' });
+  await openNav(page, 'Dashboard');
+  await expect(reminder).toBeVisible();
+  await expect(reminder).toContainText('No backup saved yet');
+  await openNav(page, 'Settings');
+  await expect(page.locator('.info-list div', { hasText: 'Last backup' })).toContainText('Never');
 });
 
 test('show the update bar when a newer version is ready and reload on click', async ({ page }) => {

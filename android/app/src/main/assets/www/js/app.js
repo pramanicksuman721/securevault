@@ -6,6 +6,8 @@
 import * as C from './crypto.js';
 import * as V from './vault.js';
 
+const APP_VERSION = '1.1.0';
+
 /* ------------------------------------------------------------------ */
 /* Icons (inline SVG, stroke = currentColor)                           */
 /* ------------------------------------------------------------------ */
@@ -91,6 +93,8 @@ const state = {
 
 const revealTimers = new Map();
 const clipboardTimers = { clear: null };
+// True while the Android file picker is open for a backup export.
+let nativeBackupPending = false;
 
 let activeModal = null;
 let lastActivityAt = Date.now();
@@ -762,6 +766,10 @@ async function handleCreate(event) {
     state.blob = created.blob;
     state.key = created.key;
     state.data = V.sanitizeVault(data);
+    // A new vault has no backup yet. An old date belongs to the previous vault,
+    // so clear it or the reminder would stay hidden for 30 days.
+    state.settings.lastBackupAt = null;
+    saveSettings();
     form.reset();
     updateCreateMeter();
     enterApp();
@@ -932,7 +940,7 @@ function pageHead(title, subtitle, actions = '') {
 }
 
 function emptyState(title, message, actionHtml = '', kind = 'vault') {
-  const art = { vault: 'lock', search: 'search', notes: 'note', shield: 'shield-check', star: 'star' }[kind] || 'lock';
+  const art = { vault: 'lock', search: 'search', note: 'note', notes: 'note', shield: 'shield-check', star: 'star' }[kind] || 'lock';
   return `<div class="empty-state">
       <div class="empty-art" aria-hidden="true"><span class="empty-ring"></span>${icon(art)}</div>
       <h3>${esc(title)}</h3>
@@ -1559,7 +1567,7 @@ function settingsView() {
       <section class="card settings-card">
         <h2 class="card-title">${icon('download')} Backup and restore</h2>
         <div class="setting-row">
-          <div class="setting-text"><span class="setting-label">Export encrypted backup</span><span class="setting-hint">Download a backup file. It stays encrypted. To open it, use your current master password.</span></div>
+          <div class="setting-text"><span class="setting-label">Export encrypted backup</span><span class="setting-hint">Download a backup file. It stays encrypted. To open it, enter the master password you used when you made the backup.</span></div>
           <button type="button" class="btn subtle" data-action="export-vault">${icon('download')} Export</button>
         </div>
         <div class="setting-row">
@@ -1586,7 +1594,7 @@ function settingsView() {
       <section class="card settings-card">
         <h2 class="card-title">${icon('help')} Privacy and about</h2>
         <p class="muted">SecureVault keeps your encrypted vault in this browser. It has no accounts, no servers, no analytics and no network requests. Read the <a href="PRIVACY.md" target="_blank" rel="noopener noreferrer">privacy policy</a> or open <a href="#/help">Help &amp; Support</a>.</p>
-        <p class="muted">SecureVault 1.0.0 · MIT License. This project has not been independently security-audited. Keep an encrypted backup of anything you cannot afford to lose.</p>
+        <p class="muted">SecureVault ${APP_VERSION} · MIT License. This project has not been independently security-audited. Keep an encrypted backup of anything you cannot afford to lose.</p>
       </section>
 
       <section class="card settings-card danger-zone">
@@ -2051,9 +2059,15 @@ function exportVault() {
     const json = JSON.stringify(backup, null, 2);
     const native = globalThis.SecureVaultAndroid;
     if (native && typeof native.saveBackup === 'function') {
-      // Android shell: the system file picker saves the backup file.
-      native.saveBackup(filename, json);
-      recordBackupSaved();
+      // Android shell: the system file picker saves the backup file. The reminder
+      // is updated only when the shell reports the result through backupResult().
+      nativeBackupPending = true;
+      try {
+        native.saveBackup(filename, json);
+      } catch {
+        nativeBackupPending = false;
+        throw new Error('NATIVE_SAVE_FAILED');
+      }
       return;
     }
     const file = new Blob([json], { type: 'application/json' });
@@ -2419,6 +2433,11 @@ globalThis.SecureVaultNative = {
     lockIfIdle();
   },
   backupResult(ok, message) {
+    const wasPending = nativeBackupPending;
+    nativeBackupPending = false;
+    // Mark the backup only when the Android file picker really saved the file.
+    // A cancelled or failed save must keep the reminder visible.
+    if (wasPending && ok) recordBackupSaved();
     toast(message || (ok ? 'Encrypted backup saved.' : 'Backup not saved.'), ok ? 'success' : 'info');
   },
 };

@@ -13,7 +13,7 @@
  * clicked the "Reload" button in the update bar). Then old caches are deleted.
  */
 
-const CACHE_NAME = 'securevault-shell-v2';
+const CACHE_NAME = 'securevault-shell-v3';
 
 // Files that make up the app. All paths are relative to this file.
 const APP_SHELL = [
