@@ -29,6 +29,18 @@ npm test
 All tests must pass before you send a change. If you change how the app checks
 or saves data, add a test for it in `tests/`.
 
+The browser tests need Playwright. Install it once, then run them:
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+They start the local server themselves on port 4173. If you change a main
+screen flow (create vault, add/edit/delete, lock, backup, offline), update
+`e2e/app.pw.mjs` too.
+
 ## Change the web app
 
 1. Edit the files in the project root: `index.html`, `styles.css` and `js/`.

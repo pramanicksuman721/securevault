@@ -43,7 +43,7 @@ It is built with plain HTML, CSS and JavaScript (ES modules) on top of the brows
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 18 or newer. There are no dependencies to install.
+You need [Node.js](https://nodejs.org) 18 or newer. There are no dependencies to install to run the app. The browser tests use Playwright; see [Testing](#testing).
 
 ```bash
 npm start
@@ -180,9 +180,30 @@ This runs the Node test runner (`node --test`). 42 tests cover:
 - **Vault logic (`tests/vault.test.mjs`):** Item and note validation, add/edit/delete/favourite, password-changed date tracking, search and filters, weak/reused/outdated/duplicate/missing analysis, health score, backups (encrypted only, rejects broken files), data cleaning, settings validation, backup reminder timing, master password change (old password rejected, new password works), idle timer behaviour.
 - **Installable web app (`tests/pwa.test.mjs`):** Manifest fields and that every icon file exists at the listed size, every file in the service worker's offline list exists and stays local, the worker only handles same-site GET requests, the page links the manifest and allows the worker in its security policy, the app registers the worker but skips it in the Android shell, the local server sends the right manifest type, and the Android asset copies match the root files.
 
-### Browser checks
+### Browser tests (Playwright)
 
-The app was run in Chromium via Playwright and tested end to end:
+`e2e/app.pw.mjs` drives a real Chromium browser through the main flows. The test package is only for development and CI; the app itself still has no runtime dependencies.
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+`playwright.config.js` starts the local server on port 4173 and stops it afterwards. To use a browser that is already installed, set `PW_CHANNEL=msedge` (or `chrome`).
+
+The 4 browser tests cover:
+
+- **Create, add, edit, delete:** create a vault, add a password, see it in the list, edit its name and password, delete it with confirmation, and check the empty state.
+- **Lock and unlock:** lock the vault, check that a wrong master password is refused, and unlock again with the right one.
+- **Backup reminder:** see the reminder, export the backup, check that the reminder goes away and the date shows in Settings, and check that the downloaded file is encrypted and holds no plain text.
+- **Offline reload:** wait for the service worker, cut the network, reload, and check that the app opens with its styles.
+
+GitHub Actions runs these tests on every push in the `browser` job of `.github/workflows/test.yml`, next to the unit tests.
+
+### Manual browser checks
+
+The app was also tested by hand in Chromium, end to end:
 
 - Create a vault: short password, mismatch and unchecked acknowledgement are rejected; the vault is created and the dashboard loads.
 - Stored data contains only the encrypted blob (no master password, no plaintext password fields).
@@ -222,8 +243,11 @@ securevault/
 │   ├── crypto.test.mjs
 │   ├── pwa.test.mjs
 │   └── vault.test.mjs
+├── e2e/
+│   └── app.pw.mjs          Playwright browser tests for the main flows
 ├── server.mjs              Zero-dependency static server (Node 18+)
-├── package.json            npm start and npm test scripts
+├── playwright.config.js    Playwright settings (local server on port 4173, Chromium)
+├── package.json            npm start, npm test and npm run test:e2e scripts
 ├── PRIVACY.md              Privacy policy
 ├── SECURITY.md             Security policy and how to report a problem
 ├── CONTRIBUTING.md         How to help with the project
