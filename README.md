@@ -1,5 +1,6 @@
 # SecureVault — Password Manager
 
+![Tests](https://github.com/pramanicksuman721/securevault/actions/workflows/test.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 ![Works offline](https://img.shields.io/badge/works-offline-success.svg)
