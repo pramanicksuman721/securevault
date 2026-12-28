@@ -2,3 +2,11 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Android build output and local signing files
+android/.gradle/
+android/local.properties
+android/keystore.properties
+android/keystore/
+*.jks
+*.keystore

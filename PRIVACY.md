@@ -8,7 +8,7 @@ SecureVault is an offline-first password manager that runs entirely in your brow
 
 SecureVault stores only these two items in your browser's `localStorage` for the site you opened it from:
 
-1. **`securevault.vault.v1`** — one encrypted blob that contains your logins and secure notes. It includes the encryption parameters (PBKDF2 salt and round count, AES-GCM nonce) and the ciphertext. It does **not** include your master password or any plaintext login, note, title, username or website.
+1. **`securevault.vault.v1`** — one encrypted blob that contains your passwords and secure notes. It includes the encryption parameters (PBKDF2 salt and round count, AES-GCM nonce) and the ciphertext. It does **not** include your master password or any plaintext password, note, title, username or website.
 2. **`securevault.settings.v1`** — small, non-sensitive preferences: theme (`dark` or `light`), auto-lock time in seconds and clipboard clear time in seconds.
 
 Nothing else is stored. There are no cookies, no IndexedDB records, no cache storage entries and no service worker.
@@ -27,7 +27,7 @@ The app makes **no network requests**. Its Content Security Policy blocks connec
 
 ## 3. How your data is protected
 
-- Your logins and notes are encrypted with AES-256-GCM using the browser's Web Crypto API before they are saved.
+- Your passwords and notes are encrypted with AES-256-GCM using the browser's Web Crypto API before they are saved.
 - The encryption key is derived from your master password with PBKDF2-HMAC-SHA-256 and 600,000 iterations, using a random 16-byte salt for your vault.
 - Every save uses a new random 12-byte nonce.
 - The derived key is not extractable by page scripts and lives only in memory while the vault is unlocked. When you lock the vault or auto-lock fires, the key and decrypted data are dropped from memory.

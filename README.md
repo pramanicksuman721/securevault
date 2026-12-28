@@ -1,19 +1,37 @@
 # SecureVault — Password Manager
 
-SecureVault is a complete, offline-first password manager for the browser. It keeps your logins and private notes encrypted with **AES-256-GCM** in this browser, and it never sends your data anywhere.
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![Dependencies: none](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
+![Works offline](https://img.shields.io/badge/works-offline-success.svg)
+![Platforms: Web and Android](https://img.shields.io/badge/platforms-web%20%2B%20android-8b5cf6.svg)
+
+SecureVault is a complete, offline-first password manager for the browser. It keeps your passwords and private notes encrypted with **AES-256-GCM** in this browser, and it never sends your data anywhere.
 
 It is built with plain HTML, CSS and JavaScript (ES modules) on top of the browser's **Web Crypto API**. There is no framework, no build step, no backend and no account to create.
 
 ![SecureVault dashboard](docs/screenshots/dashboard-dark.png)
 
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Screenshots](#screenshots)
+- [How SecureVault protects your data](#how-securevault-protects-your-data)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Android app](#android-app)
+- [Security](#security)
+- [Contributing](#contributing)
+- [License](#license)
+
 ## Features
 
 - **Master password vault.** Create a vault with one master password. Nothing opens without it. Wrong passwords, changed vault data and broken backups are rejected by AES-GCM authentication.
 - **Dashboard.** Total saved passwords, strong passwords, weak passwords, reused passwords, favourite credentials, recently added passwords and a security health score (0–100), all with links into the right page.
-- **Password vault.** Add, edit and delete logins with name, website, username or email, password, category, notes, favourite flag and creation date. Search instantly, filter by category, copy usernames and passwords, reveal a password for 20 seconds, open the saved website and mark favourites.
+- **Password vault.** Add, edit and delete passwords with name, website, username or email, password, category, notes, favourite flag and creation date. Search instantly, filter by category, copy usernames and passwords, reveal a password for 20 seconds, open the saved website and mark favourites.
 - **Password generator.** Length slider (8–64), upper case, lower case, numbers, symbols, "exclude similar characters", 1–10 passwords at a time, copy buttons and a strength indicator. Uses `crypto.getRandomValues` with rejection sampling.
-- **Security Centre.** Local analysis that finds weak passwords, reused passwords, passwords older than 180 days, duplicate credentials and missing website or username. Shows a health score, an explanation of each issue and one-click editing. Passwords are never sent to a third-party service.
-- **Secure Notes.** Create, edit, delete and search private notes, organise them by category, and copy them. Note content is encrypted with the same vault key as logins.
+- **Security Check.** Local analysis that finds weak passwords, reused passwords, passwords older than 180 days, duplicate credentials and missing website or username. Shows a health score, an explanation of each issue and one-click editing. Passwords are never sent to a third-party service.
+- **Secure Notes.** Create, edit, delete and search private notes, organise them by category, and copy them. Note content is encrypted with the same vault key as passwords.
 - **Settings.** Change the master password (re-encrypts with a new key, salt and nonce), dark and light themes, auto-lock time, clipboard clear time, encrypted export and import, vault information, privacy summary and a clear-vault option with a typed confirmation.
 - **Help & Support.** Built-in answers, privacy policy summary and security tips.
 - **User experience.** Loading indicators, success and error toasts, empty-state illustrations, confirmation dialogs, inline form validation, focus-trapped dialogs, keyboard accessibility, reduced-motion support and responsive layouts for desktop, tablet and phone.
@@ -35,13 +53,15 @@ To use another port:
 PORT=8080 npm start
 ```
 
+The server listens on `127.0.0.1` only. Set the `HOST` environment variable if you really need to listen on another address.
+
 `server.mjs` is a small static server built only on Node's standard modules. Any HTTPS or localhost static server works too, because the Web Crypto API needs a secure context. Opening `index.html` straight from `file://` is not supported.
 
 Then:
 
 1. Choose a master password (at least 8 characters). Use something long and unique. SecureVault cannot recover it.
-2. Add your first login from **Dashboard → Add password** or **All Passwords → Add login**.
-3. Try the **Password Generator**, check the **Security Centre**, and save a private note in **Secure Notes**.
+2. Add your first password from **Dashboard → Add password** or **All Passwords → Add password**.
+3. Try the **Password Generator**, check the **Security Check**, and save a private note in **Secure Notes**.
 
 ### Preview with sample data
 
@@ -52,7 +72,7 @@ The screenshots in this README were taken from the running app with sample data 
 | Dark theme | Light theme |
 | --- | --- |
 | ![Dashboard dark](docs/screenshots/dashboard-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
-| ![All Passwords](docs/screenshots/vault-dark.png) | ![Security Centre](docs/screenshots/security-dark.png) |
+| ![All Passwords](docs/screenshots/vault-dark.png) | ![Security Check](docs/screenshots/security-dark.png) |
 | ![Password Generator](docs/screenshots/generator-dark.png) | ![Secure Notes](docs/screenshots/notes-dark.png) |
 | ![Settings](docs/screenshots/settings-dark.png) | ![Lock screen](docs/screenshots/lock-screen.png) |
 
@@ -139,11 +159,11 @@ This runs the Node test runner (`node --test`). 35 tests cover:
 The app was run in Chromium via Playwright and tested end to end:
 
 - Create a vault: short password, mismatch and unchecked acknowledgement are rejected; the vault is created and the dashboard loads.
-- Stored data contains only the encrypted blob (no master password, no plaintext login fields).
-- Add a login (empty fields and bad URLs are rejected; "Generate" fills a strong password), edit a login, delete with confirmation, cancel with Escape.
+- Stored data contains only the encrypted blob (no master password, no plaintext password fields).
+- Add a password (empty fields and bad URLs are rejected; "Generate" fills a strong password), edit a password, delete with confirmation, cancel with Escape.
 - Search, category filter, category cards, favourites toggle, reveal and hide, copy toasts.
 - Password generator: slider, all character options, exclude similar, multiple passwords, all-off error, copy.
-- Security Centre: weak, reused, duplicate and missing information are detected with the expected counts and score; issue cards scroll to their sections.
+- Security Check: weak, reused, duplicate and missing information are detected with the expected counts and score; issue cards scroll to their sections.
 - Secure notes: validation, add, expand, search, edit, copy, delete with confirmation.
 - Settings: theme switch, auto-lock option, clipboard option, change master password (wrong current password rejected, old password then fails to unlock, new password works, salt and nonce changed).
 - Auto-lock: with "1 minute" selected, the vault locks after one minute without activity.
@@ -173,6 +193,8 @@ securevault/
 ├── server.mjs              Zero-dependency static server (Node 18+)
 ├── package.json            npm start and npm test scripts
 ├── PRIVACY.md              Privacy policy
+├── SECURITY.md             Security policy and how to report a problem
+├── CONTRIBUTING.md         How to help with the project
 ├── LICENSE                 MIT License
 └── README.md
 ```
@@ -204,6 +226,14 @@ How it works:
 7. **Build.** Minimum SDK 24, target/compile SDK 34, JDK 17, Gradle 8.7, Android Gradle Plugin 8.5.2. See [android/README.md](android/README.md) for build and install steps.
 
 The APK was built and checked (signed, no permissions in the manifest, web assets inside the APK). It was **not** installed or run on a real phone or emulator, so the on-device WebView flows are not tested yet.
+
+## Security
+
+Please report security problems in private. Do not open a public issue for a vulnerability. See [SECURITY.md](SECURITY.md) for the steps.
+
+## Contributing
+
+Small fixes and clear bug reports are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests and send a change. Keep the app free of dependencies and keep all data on the device.
 
 ## License
 

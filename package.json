@@ -3,7 +3,24 @@
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "SecureVault - an offline-first password manager with AES-256-GCM encryption, secure notes and a local security centre. No build step, no backend.",
+  "description": "SecureVault - an offline-first password manager with AES-256-GCM encryption, secure notes and a local security check. No build step, no backend.",
+  "keywords": [
+    "password-manager",
+    "security",
+    "privacy",
+    "offline",
+    "aes-gcm",
+    "web-crypto",
+    "vanilla-js"
+  ],
+  "homepage": "https://github.com/pramanicksuman721/securevault#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pramanicksuman721/securevault.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pramanicksuman721/securevault/issues"
+  },
   "type": "module",
   "scripts": {
     "start": "node server.mjs",

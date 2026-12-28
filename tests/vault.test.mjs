@@ -372,6 +372,9 @@ test('sanitizeVault cleans odd data and drops invalid entries', () => {
   assert.equal(data.notes[0].category, 'Other');
   assert.ok(Number.isFinite(Date.parse(data.createdAt)));
 
+  const unsafeUrl = sanitizeVault({ items: [{ name: 'Odd link', password: 'x', url: 'javascript:alert(1)' }] });
+  assert.equal(unsafeUrl.items[0].url, '', 'stored items must not keep unsafe links');
+
   const fromGarbage = sanitizeVault('nonsense');
   assert.deepEqual(fromGarbage.items, []);
   assert.deepEqual(fromGarbage.notes, []);

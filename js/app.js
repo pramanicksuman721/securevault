@@ -71,7 +71,7 @@ const NAV_ITEMS = [
   { route: 'favorites', label: 'Favourites', icon: 'star', badge: 'favorites' },
   { route: 'categories', label: 'Categories', icon: 'folder' },
   { route: 'generator', label: 'Password Generator', icon: 'sparkles' },
-  { route: 'security', label: 'Security Centre', icon: 'shield-check', badge: 'security' },
+  { route: 'security', label: 'Security Check', icon: 'shield-check', badge: 'security' },
   { route: 'notes', label: 'Secure Notes', icon: 'note', badge: 'notes' },
   { route: 'settings', label: 'Settings', icon: 'settings' },
   { route: 'help', label: 'Help & Support', icon: 'help' },
@@ -359,6 +359,8 @@ function showFormErrors(form, errors) {
     if (slot) {
       slot.textContent = message;
       slot.hidden = false;
+      const more = slot.closest('details');
+      if (more) more.open = true;
     }
     if (!firstField && key !== 'form' && form.elements[key]) firstField = form.elements[key];
   }
@@ -407,19 +409,20 @@ function strengthBadge(password) {
 /* ------------------------------------------------------------------ */
 
 function legacyCopy(text) {
+  let area = null;
   try {
-    const area = document.createElement('textarea');
+    area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
     area.style.position = 'fixed';
     area.style.opacity = '0';
     document.body.appendChild(area);
     area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    area?.remove();
   }
 }
 
@@ -476,7 +479,7 @@ async function copyText(text, label) {
   scheduleClipboardClear(text, seconds);
   toast(
     seconds
-      ? `${label} copied. It will be cleared from the clipboard in ${seconds} seconds when your browser allows it.`
+      ? `${label} copied. It will be cleared in ${seconds} seconds, if your browser allows.`
       : `${label} copied.`,
     'success',
   );
@@ -654,6 +657,21 @@ function showLock(mode, { corrupt = false, notice = '' } = {}) {
   const createForm = document.getElementById('create-form');
   hideFormErrors(unlockForm);
   hideFormErrors(createForm);
+  // Hide the master-password fields again each time the lock screen is shown.
+  for (const [inputId, label] of [
+    ['create-password', 'Show password'],
+    ['create-confirm', 'Show confirmation'],
+    ['unlock-password', 'Show password'],
+  ]) {
+    const field = document.getElementById(inputId);
+    if (field) field.type = 'password';
+    const toggle = document.querySelector(`[data-pw-toggle="${inputId}"]`);
+    if (toggle) {
+      toggle.innerHTML = icon('eye');
+      toggle.setAttribute('aria-label', label);
+      toggle.title = 'Show password';
+    }
+  }
   const unlockInput = unlockForm.elements.password;
   const unlockSubmit = document.getElementById('unlock-submit');
   unlockInput.disabled = corrupt;
@@ -662,7 +680,7 @@ function showLock(mode, { corrupt = false, notice = '' } = {}) {
   const resetBtn = document.getElementById('lock-reset');
   resetBtn.hidden = !corrupt;
   if (corrupt) {
-    showFormErrors(unlockForm, { form: 'The saved vault data in this browser is damaged and cannot be opened. Clear it to start again, or restore a backup later.' });
+    showFormErrors(unlockForm, { form: 'The saved vault in this browser is damaged and cannot be opened. Clear the data to start again, then import a backup.' });
   }
 
   const forgotBtn = document.getElementById('forgot-link');
@@ -747,7 +765,7 @@ async function handleCreate(event) {
     form.reset();
     updateCreateMeter();
     enterApp();
-    toast('Vault created. Add your first login.', 'success');
+          toast('Vault created. Now add your first password.', 'success');
   } finally {
     setLoading(submit, false);
   }
@@ -794,7 +812,7 @@ async function handleUnlock(event) {
 async function clearDamagedVault() {
   const ok = await confirmDialog({
     title: 'Clear damaged vault data?',
-    message: 'This deletes the unreadable encrypted data from this browser. After that you can create a new vault or restore a backup from inside the vault.',
+    message: 'This deletes the unreadable vault data from this browser. After that you can create a new vault and import a backup.',
     confirmLabel: 'Clear data',
     requireText: 'DELETE',
     iconName: 'trash',
@@ -806,7 +824,7 @@ async function clearDamagedVault() {
     /* storage is blocked; nothing else to do */
   }
   state.blob = null;
-  showLock('create', { notice: 'Damaged vault data cleared. Create a new vault, or restore a backup after you unlock.' });
+  showLock('create', { notice: 'Damaged vault data cleared. Create a new vault to start again.' });
   toast('Damaged vault data cleared.', 'success');
 }
 
@@ -977,23 +995,23 @@ function dashboardView() {
           <button type="button" class="icon-btn" data-action="copy-password" data-id="${esc(item.id)}" aria-label="Copy password for ${esc(item.name)}" title="Copy password">${icon('key')}</button>
         </div>`).join('')
     : emptyState(
-      'No logins yet',
-      'Add your first login and it will appear here.',
-      `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add login</button>`,
+      'No passwords yet',
+      'Add your first password. It will show up here.',
+      `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add password</button>`,
       'vault',
     );
 
   const recsHtml = report.recommendations.length > 0
     ? `<ul class="rec-list">${report.recommendations.slice(0, 3).map((rec) => `<li>${icon('chevron-right')}<span>${esc(rec)}</span></li>`).join('')}</ul>`
-    : '<p class="muted">Add logins to get personal security advice.</p>';
+    : '<p class="muted">Add a password to get simple safety tips.</p>';
 
   const statCards = [
-    { href: '#/passwords', tone: 'purple', iconName: 'key', value: report.totalItems, label: 'Total saved passwords', foot: 'In your encrypted vault' },
-    { href: '#/security', tone: 'green', iconName: 'shield-check', value: report.strongCount, label: 'Strong passwords', foot: 'Strong or very strong' },
-    { href: '#/security', tone: 'amber', iconName: 'alert', value: report.weakCount, label: 'Weak passwords', foot: report.weakCount > 0 ? 'Need a stronger password' : 'None found' },
-    { href: '#/security', tone: 'pink', iconName: 'refresh', value: report.reusedCount, label: 'Reused passwords', foot: report.reusedCount > 0 ? 'Used on more than one login' : 'None found' },
-    { href: '#/favorites', tone: 'blue', iconName: 'star', value: report.favorites, label: 'Favourite credentials', foot: 'Marked with a star' },
-    { href: '#/passwords', tone: 'cyan', iconName: 'clock', value: report.recentlyAdded, label: 'Recently added', foot: 'In the last 7 days' },
+    { href: '#/passwords', tone: 'purple', iconName: 'key', value: report.totalItems, label: 'Saved passwords', foot: 'In your vault' },
+    { href: '#/security', tone: 'green', iconName: 'shield-check', value: report.strongCount, label: 'Strong passwords', foot: 'Hard to guess' },
+    { href: '#/security', tone: 'amber', iconName: 'alert', value: report.weakCount, label: 'Weak passwords', foot: report.weakCount > 0 ? 'Change these soon' : 'None found' },
+    { href: '#/security', tone: 'pink', iconName: 'refresh', value: report.reusedCount, label: 'Reused passwords', foot: report.reusedCount > 0 ? 'Used more than once' : 'None found' },
+    { href: '#/favorites', tone: 'blue', iconName: 'star', value: report.favorites, label: 'Favourites', foot: 'Marked with a star' },
+    { href: '#/passwords', tone: 'cyan', iconName: 'clock', value: report.recentlyAdded, label: 'Recently added', foot: 'Last 7 days' },
   ].map((card) => `<a class="stat-card card tone-${card.tone}" href="${card.href}">
         <span class="stat-icon">${icon(card.iconName)}</span>
         <span class="stat-value">${card.value}</span>
@@ -1001,12 +1019,12 @@ function dashboardView() {
         <span class="stat-foot">${esc(card.foot)}</span>
       </a>`).join('');
 
-  return `${pageHead('Dashboard', 'A clear view of your vault and its security.')}
+  return `${pageHead('Dashboard', 'Your passwords and their safety at a glance.')}
     <section class="dash-hero card">
       <div class="dash-hero-text">
         <p class="eyebrow">${icon('shield-check')} Vault unlocked</p>
         <h2>Everything important, locked in one place.</h2>
-        <p class="muted">${report.totalItems} ${report.totalItems === 1 ? 'login' : 'logins'} and ${report.totalNotes} secure ${report.totalNotes === 1 ? 'note' : 'notes'}. Last saved ${esc(timeAgo(state.blob?.updatedAt || state.data.updatedAt))}.</p>
+        <p class="muted">${report.totalItems} ${report.totalItems === 1 ? 'password' : 'passwords'} and ${report.totalNotes} ${report.totalNotes === 1 ? 'note' : 'notes'}. Last saved ${esc(timeAgo(state.blob?.updatedAt || state.data.updatedAt))}.</p>
         <div class="hero-actions">
           <button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add password</button>
           <a class="btn subtle" href="#/generator">${icon('sparkles')} Generate password</a>
@@ -1070,8 +1088,8 @@ function vaultRowHtml(item) {
         <button type="button" class="icon-btn" data-action="copy-username" data-id="${esc(item.id)}" aria-label="Copy username for ${name}" title="Copy username">${icon('copy')}</button>
         <button type="button" class="icon-btn" data-action="copy-password" data-id="${esc(item.id)}" aria-label="Copy password for ${name}" title="Copy password">${icon('key')}</button>
         <button type="button" class="icon-btn${item.favorite ? ' is-active' : ''}" data-action="toggle-favorite" data-id="${esc(item.id)}" aria-label="${item.favorite ? 'Remove from favourites' : 'Add to favourites'}: ${name}" aria-pressed="${item.favorite}" title="${item.favorite ? 'Remove from favourites' : 'Add to favourites'}">${icon('star', item.favorite ? 'filled' : '')}</button>
-        <button type="button" class="icon-btn" data-action="edit-item" data-id="${esc(item.id)}" aria-label="Edit ${name}" title="Edit login">${icon('edit')}</button>
-        <button type="button" class="icon-btn danger" data-action="delete-item" data-id="${esc(item.id)}" aria-label="Delete ${name}" title="Delete login">${icon('trash')}</button>
+        <button type="button" class="icon-btn" data-action="edit-item" data-id="${esc(item.id)}" aria-label="Edit ${name}" title="Edit password">${icon('edit')}</button>
+        <button type="button" class="icon-btn danger" data-action="delete-item" data-id="${esc(item.id)}" aria-label="Delete ${name}" title="Delete password">${icon('trash')}</button>
       </div>
     </article>`;
 }
@@ -1086,8 +1104,8 @@ function vaultListHtml() {
   if (state.data.items.length === 0) {
     return emptyState(
       'Your vault is empty',
-      'Add your first login to start building your encrypted vault.',
-      `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add login</button>`,
+      'Add your first password. It is saved encrypted on this device.',
+      `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add password</button>`,
       'vault',
     );
   }
@@ -1095,8 +1113,8 @@ function vaultListHtml() {
     const hasFilter = state.vaultFilter.query.trim() !== '' || state.vaultFilter.category !== 'All';
     const favOnly = favoritesOnly && !hasFilter;
     const message = favOnly
-      ? 'Tap the star on any login to add it to your favourites.'
-      : 'No logins match your search or filter. Try a different word or category.';
+      ? 'Tap the star on a password to add it here.'
+      : 'No passwords match. Try another word or category.';
     const action = hasFilter
       ? `<button type="button" class="btn subtle" data-action="clear-vault-filters">${icon('refresh')} Clear filters</button>`
       : '';
@@ -1110,22 +1128,22 @@ function vaultCountText() {
   const favoritesOnly = favouritesOnlyForRoute();
   const shown = V.filterItems(state.data.items, { ...state.vaultFilter, favoritesOnly }).length;
   const total = favoritesOnly ? state.data.items.filter((item) => item.favorite).length : state.data.items.length;
-  return `${shown} of ${total} ${total === 1 ? 'login' : 'logins'}`;
+  return `${shown} of ${total} ${total === 1 ? 'password' : 'passwords'}`;
 }
 
 function vaultView() {
   const favoritesOnly = favouritesOnlyForRoute();
   const title = favoritesOnly ? 'Favourites' : 'All Passwords';
   const subtitle = favoritesOnly
-    ? 'The logins you marked with a star, in one quick list.'
-    : 'Every login stored in your encrypted vault.';
-  return `${pageHead(title, subtitle, `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add login</button>`)}
+    ? 'The passwords you marked with a star.'
+    : 'All your saved passwords.';
+  return `${pageHead(title, subtitle, `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add password</button>`)}
     <div class="toolbar card" role="search">
       <div class="search-box">
         ${icon('search')}
-        <input id="vault-search" type="search" placeholder="Search logins, usernames, websites…" aria-label="Search logins" data-search="vault" value="${esc(state.vaultFilter.query)}" autocomplete="off" spellcheck="false">
+        <input id="vault-search" type="search" placeholder="Search passwords, usernames, websites…" aria-label="Search passwords" data-search="vault" value="${esc(state.vaultFilter.query)}" autocomplete="off" spellcheck="false">
       </div>
-      <select class="select" id="vault-category" data-filter="vault-category" aria-label="Filter logins by category">${categoryOptions(state.vaultFilter.category)}</select>
+      <select class="select" id="vault-category" data-filter="vault-category" aria-label="Filter passwords by category">${categoryOptions(state.vaultFilter.category)}</select>
       <span class="toolbar-count" id="vault-count">${esc(vaultCountText())}</span>
     </div>
     <div id="vault-list" class="vault-list">${vaultListHtml()}</div>`;
@@ -1174,14 +1192,14 @@ function categoriesView() {
     return `<button type="button" class="category-card card tone-${['purple', 'blue', 'green', 'amber', 'pink', 'cyan'][index % 6]}" data-action="filter-category" data-category="${esc(category)}">
         <span class="cat-icon">${icon('folder')}</span>
         <span class="cat-name">${esc(category)}</span>
-        <span class="cat-count">${count} ${count === 1 ? 'login' : 'logins'}</span>
+        <span class="cat-count">${count} ${count === 1 ? 'password' : 'passwords'}</span>
         <span class="cat-bar" aria-hidden="true"><span style="width:${percent}%"></span></span>
-        <span class="cat-open">View logins ${icon('chevron-right')}</span>
+        <span class="cat-open">View passwords ${icon('chevron-right')}</span>
       </button>`;
   }).join('');
-  return `${pageHead('Categories', 'See how your logins are grouped. Select a category to open its logins.')}
+  return `${pageHead('Categories', 'Your passwords grouped by type. Select a group to see it.')}
     <div class="category-grid">${cards}</div>
-    ${total === 0 ? `<div class="card">${emptyState('No logins to group yet', 'Add a login and choose a category for it.', `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add login</button>`, 'vault')}</div>` : ''}`;
+    ${total === 0 ? `<div class="card">${emptyState('No passwords to group yet', 'Add a password and pick a category for it.', `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add password</button>`, 'vault')}</div>` : ''}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1202,7 +1220,7 @@ function generatorView() {
         <span class="switch" aria-hidden="true"></span>
       </label>`).join('');
 
-  return `${pageHead('Password Generator', 'Create strong random passwords on this device with the browser’s secure random generator.')}
+  return `${pageHead('Password Generator', 'Make strong random passwords. They are created on this device.')}
     <div class="generator-grid">
       <section class="card gen-options" aria-label="Generator options">
         <div class="field">
@@ -1222,7 +1240,7 @@ function generatorView() {
         </div>
         <p class="field-error" id="gen-error" role="alert" hidden></p>
         <button type="button" class="btn primary block" data-action="gen-generate">${icon('refresh')} Generate new passwords</button>
-        <p class="gen-note">${icon('info')}<span>Passwords are created in your browser with <code>crypto.getRandomValues</code>. Nothing is sent anywhere.</span></p>
+        <p class="gen-note">${icon('info')}<span>Passwords are made on this device with a secure random generator. Nothing is sent anywhere.</span></p>
       </section>
       <section class="gen-results" aria-live="polite">
         <div class="card gen-strength" id="gen-strength"></div>
@@ -1281,7 +1299,7 @@ function updateGeneratorOutput() {
   const tone = score <= 1 ? 'weak' : 'strong';
   strengthEl.innerHTML = `<div class="meter-head"><span class="muted">Estimated strength</span><strong class="tone-text-${tone}">${labels[score]}</strong></div>
     <div class="meter-bar large"><span class="tone-bg-${tone}" style="width:${Math.min(100, Math.round((bits / 128) * 100))}%"></span></div>
-    <p class="meter-hint">About ${bits} bits of entropy for a ${g.length}-character password with these options.</p>`;
+    <p class="meter-hint">About ${bits} bits of strength for a ${g.length}-character password.</p>`;
 
   outputEl.innerHTML = g.results.map((password, index) => {
     const result = C.analyzePassword(password);
@@ -1308,14 +1326,14 @@ function securitySection(id, title, hint, rowsHtml) {
 
 function securityView() {
   const report = V.analyzeVault(state.data);
-  const head = pageHead('Security Centre', 'Find weak, reused and outdated passwords. Everything is checked on this device.');
+  const head = pageHead('Security Check', 'Find weak and reused passwords. All checks run on this device.');
 
   if (report.totalItems === 0) {
     return `${head}
       <div class="card">${emptyState(
-        'No logins to check yet',
-        'Add your first login. SecureVault will then check it locally and show simple steps to improve your security.',
-        `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add login</button>`,
+        'Nothing to check yet',
+        'Add a password first. SecureVault will check it on this device and show simple steps to make it stronger.',
+        `<button type="button" class="btn primary" data-action="add-item">${icon('plus')} Add password</button>`,
         'shield',
       )}</div>`;
   }
@@ -1324,9 +1342,9 @@ function securityView() {
 
   const issueCards = [
     { tone: 'amber', target: 'sec-weak', iconName: 'alert', count: report.weak.length, label: 'Weak passwords', desc: 'Short or easy to guess' },
-    { tone: 'pink', target: 'sec-reused', iconName: 'refresh', count: report.reusedCount, label: 'Reused passwords', desc: 'Shared between logins' },
+    { tone: 'pink', target: 'sec-reused', iconName: 'refresh', count: report.reusedCount, label: 'Reused passwords', desc: 'Used more than once' },
     { tone: 'purple', target: 'sec-outdated', iconName: 'clock', count: report.outdated.length, label: 'Outdated passwords', desc: `Not changed for ${V.OUTDATED_DAYS}+ days` },
-    { tone: 'blue', target: 'sec-duplicates', iconName: 'copy', count: report.duplicates.length, label: 'Duplicate logins', desc: 'Same username and password' },
+    { tone: 'blue', target: 'sec-duplicates', iconName: 'copy', count: report.duplicates.length, label: 'Duplicate passwords', desc: 'Same username and password' },
     { tone: 'cyan', target: 'sec-missing', iconName: 'globe', count: report.missing.length, label: 'Missing information', desc: 'No website or username' },
   ].map((card) => `<button type="button" class="issue-card card tone-${card.tone}${card.count === 0 ? ' is-clear' : ''}" data-action="scroll-to" data-target="${card.target}">
       <span class="issue-icon">${icon(card.count === 0 ? 'check' : card.iconName)}</span>
@@ -1340,7 +1358,7 @@ function securityView() {
     sections.push(securitySection(
       'sec-weak',
       'Weak passwords',
-      'These passwords are short or easy to guess. Replace each one with a long, unique password.',
+      'These passwords are short or easy to guess. Change them to a long password that you do not use anywhere else.',
       report.weak.map((entry) => `<li class="issue-row">
           <div><strong>${esc(entry.name)}</strong><span class="issue-detail">Strength: ${esc(entry.label)} · about ${entry.bits} bits</span></div>
           ${editBtn(entry.id, entry.name)}
@@ -1351,9 +1369,9 @@ function securityView() {
     sections.push(securitySection(
       'sec-reused',
       'Reused passwords',
-      'One password opens more than one account. If one site leaks it, the others are at risk. Give each login its own password.',
+      'You use the same password on more than one account. If one site is hacked, the others are at risk. Give each account its own password.',
       report.reusedGroups.map((group) => `<li class="issue-row issue-row-stack">
-          <div><strong>Shared by ${group.length} logins</strong><span class="issue-detail">Use a different password for each one.</span></div>
+          <div><strong>Same password on ${group.length} accounts</strong><span class="issue-detail">Use a different password for each one.</span></div>
           <div class="reused-people">${group.map((entry) => `<span class="reused-person"><span>${esc(entry.name)}</span>${editBtn(entry.id, entry.name)}</span>`).join('')}</div>
         </li>`).join(''),
     ));
@@ -1372,10 +1390,10 @@ function securityView() {
   if (report.duplicates.length > 0) {
     sections.push(securitySection(
       'sec-duplicates',
-      'Duplicate logins',
-      'These logins use the same username and password. Keep one and delete the extra copies.',
+      'Duplicate passwords',
+      'These passwords use the same username and password. Keep one and delete the extra copies.',
       report.duplicates.map((group) => `<li class="issue-row issue-row-stack">
-          <div><strong>${group.length} logins with the same username and password</strong></div>
+          <div><strong>${group.length} passwords with the same username and password</strong></div>
           <div class="reused-people">${group.map((entry) => `<span class="reused-person"><span>${esc(entry.name)}</span>${editBtn(entry.id, entry.name)}</span>`).join('')}</div>
         </li>`).join(''),
     ));
@@ -1384,7 +1402,7 @@ function securityView() {
     sections.push(securitySection(
       'sec-missing',
       'Missing information',
-      'Add the missing website or username so you can recognise and find each login later.',
+      'Add the missing website or username so you can recognise and find each password later.',
       report.missing.map((entry) => `<li class="issue-row">
           <div><strong>${esc(entry.name)}</strong><span class="issue-detail">Missing: ${esc(entry.fields.join(' and '))}</span></div>
           ${editBtn(entry.id, entry.name)}
@@ -1395,7 +1413,7 @@ function securityView() {
     sections.push(`<section class="card issue-section"><div class="all-clear">${icon('shield-check')}<div><strong>No problems found</strong><p class="muted">Your saved passwords are strong, unique and up to date. Keep using a different password for every account.</p></div></div></section>`);
   }
 
-  const issueTotal = report.weak.length + report.reusedGroups.length + report.outdated.length + report.duplicates.length + report.missing.length;
+  const issueTotal = report.weak.length + report.reusedCount + report.outdated.length + report.duplicates.length + report.missing.length;
 
   return `${head}
     <section class="security-hero card">
@@ -1403,7 +1421,7 @@ function securityView() {
       <div class="security-hero-text">
         <p class="eyebrow">${icon('shield-check')} Security health</p>
         <h2>${esc(report.grade)} <span class="muted">· ${report.healthScore}/100</span></h2>
-        <p class="muted">SecureVault checked ${report.totalItems} ${report.totalItems === 1 ? 'login' : 'logins'} on this device. ${issueTotal === 0 ? 'No issues were found.' : `${issueTotal} ${issueTotal === 1 ? 'issue needs' : 'issues need'} attention.`} Your passwords never leave your browser.</p>
+        <p class="muted">Checked ${report.totalItems} ${report.totalItems === 1 ? 'password' : 'passwords'} on this device. ${issueTotal === 0 ? 'No problems found.' : `${issueTotal} ${issueTotal === 1 ? 'problem needs' : 'problems need'} a look.`} Your passwords never leave this device.</p>
         <ul class="rec-list">${report.recommendations.map((rec) => `<li>${icon('chevron-right')}<span>${esc(rec)}</span></li>`).join('')}</ul>
       </div>
     </section>
@@ -1445,8 +1463,8 @@ function notesListHtml() {
   const notes = V.filterNotes(state.data.notes, state.notesFilter);
   if (state.data.notes.length === 0) {
     return emptyState(
-      'No secure notes yet',
-      'Keep private text such as recovery codes or Wi-Fi details. Notes are encrypted with your vault key.',
+      'No notes yet',
+      'Keep private notes like Wi-Fi details or recovery codes. They are locked inside your vault.',
       `<button type="button" class="btn primary" data-action="add-note">${icon('plus')} New note</button>`,
       'notes',
     );
@@ -1464,7 +1482,7 @@ function notesListHtml() {
 }
 
 function notesView() {
-  return `${pageHead('Secure Notes', 'Private notes, encrypted with the same key as your logins.', `<button type="button" class="btn primary" data-action="add-note">${icon('plus')} New note</button>`)}
+  return `${pageHead('Secure Notes', 'Private notes, locked with your vault password.', `<button type="button" class="btn primary" data-action="add-note">${icon('plus')} New note</button>`)}
     <div class="toolbar card" role="search">
       <div class="search-box">
         ${icon('search')}
@@ -1491,22 +1509,22 @@ function refreshNotesList() {
 
 function settingsView() {
   const theme = state.settings.theme;
-  return `${pageHead('Settings', 'Control security, appearance and encrypted backups.')}
+  return `${pageHead('Settings', 'Security, look and backup.')}
     <div class="settings-grid">
       <section class="card settings-card">
         <h2 class="card-title">${icon('shield')} Security</h2>
         <div class="setting-row">
-          <div class="setting-text"><span class="setting-label">Master password</span><span class="setting-hint">Re-encrypts your vault with a new key, a new salt and a new nonce. You need your current password to change it.</span></div>
+          <div class="setting-text"><span class="setting-label">Master password</span><span class="setting-hint">Locks your vault with a new master password. You need your current password to change it.</span></div>
           <button type="button" class="btn subtle" data-action="change-master">Change password</button>
         </div>
         <div class="setting-row">
-          <div class="setting-text"><label class="setting-label" for="set-autolock">Auto-lock</label><span class="setting-hint">Lock the vault after this time without activity.</span></div>
+          <div class="setting-text"><label class="setting-label" for="set-autolock">Auto-lock</label><span class="setting-hint">Lock the vault after this time with no activity.</span></div>
           <select id="set-autolock" class="select" data-setting="autoLockSeconds">
             ${V.AUTO_LOCK_OPTIONS.map((option) => `<option value="${option.seconds}" ${state.settings.autoLockSeconds === option.seconds ? 'selected' : ''}>${esc(option.label)}</option>`).join('')}
           </select>
         </div>
         <div class="setting-row">
-          <div class="setting-text"><label class="setting-label" for="set-clipboard">Clear clipboard</label><span class="setting-hint">Copied passwords are cleared after this time when your browser allows it.</span></div>
+          <div class="setting-text"><label class="setting-label" for="set-clipboard">Clear clipboard</label><span class="setting-hint">Copied passwords are removed from the clipboard after this time, if your browser allows it.</span></div>
           <select id="set-clipboard" class="select" data-setting="clipboardSeconds">
             ${V.CLIPBOARD_OPTIONS.map((option) => `<option value="${option.seconds}" ${state.settings.clipboardSeconds === option.seconds ? 'selected' : ''}>${esc(option.label)}</option>`).join('')}
           </select>
@@ -1527,11 +1545,11 @@ function settingsView() {
       <section class="card settings-card">
         <h2 class="card-title">${icon('download')} Backup and restore</h2>
         <div class="setting-row">
-          <div class="setting-text"><span class="setting-label">Export encrypted backup</span><span class="setting-hint">Download a backup file. It stays encrypted and needs the master password that is active now.</span></div>
+          <div class="setting-text"><span class="setting-label">Export encrypted backup</span><span class="setting-hint">Download a backup file. It stays encrypted. To open it, use your current master password.</span></div>
           <button type="button" class="btn subtle" data-action="export-vault">${icon('download')} Export</button>
         </div>
         <div class="setting-row">
-          <div class="setting-text"><span class="setting-label">Import encrypted backup</span><span class="setting-hint">Replace this browser’s vault with a backup file. You need the backup’s master password.</span></div>
+          <div class="setting-text"><span class="setting-label">Import encrypted backup</span><span class="setting-hint">Replace the vault in this browser with a backup file. You need the password of that backup.</span></div>
           <button type="button" class="btn subtle" data-action="import-vault">${icon('upload')} Import</button>
         </div>
         <input type="file" id="import-file" accept=".json,.svault,application/json" class="sr-only" tabindex="-1" aria-hidden="true">
@@ -1540,7 +1558,7 @@ function settingsView() {
       <section class="card settings-card">
         <h2 class="card-title">${icon('info')} Vault information</h2>
         <dl class="info-list">
-          <div><dt>Logins</dt><dd>${state.data.items.length}</dd></div>
+          <div><dt>Passwords</dt><dd>${state.data.items.length}</dd></div>
           <div><dt>Secure notes</dt><dd>${state.data.notes.length}</dd></div>
           <div><dt>Vault created</dt><dd>${esc(formatDate(state.blob?.createdAt || state.data.createdAt))}</dd></div>
           <div><dt>Last saved</dt><dd>${esc(timeAgo(state.blob?.updatedAt || state.data.updatedAt))}</dd></div>
@@ -1559,7 +1577,7 @@ function settingsView() {
       <section class="card settings-card danger-zone">
         <h2 class="card-title">${icon('alert')} Danger zone</h2>
         <div class="setting-row">
-          <div class="setting-text"><span class="setting-label">Clear vault</span><span class="setting-hint">Delete the encrypted vault, every login and every note from this browser. This cannot be undone.</span></div>
+          <div class="setting-text"><span class="setting-label">Clear vault</span><span class="setting-hint">Delete the vault, all passwords and all notes from this browser. This cannot be undone.</span></div>
           <button type="button" class="btn danger" data-action="clear-vault">${icon('trash')} Clear vault</button>
         </div>
       </section>
@@ -1572,15 +1590,15 @@ function settingsView() {
 
 function helpView() {
   const faqs = [
-    ['I forgot my master password. Can you recover it?', 'No. SecureVault never stores the master password, and the vault can only be opened with it. Nobody can reset it for you. If you have an encrypted backup and know the password that was active when you made it, restore that backup. Keep your master password safe, for example in a trusted password manager or on paper in a secure place.'],
-    ['Where is my data stored?', 'Only in this browser’s localStorage on this device, as one encrypted blob. SecureVault makes no network requests. The Content Security Policy blocks connections, and the app has no server.'],
-    ['How big is the vault file?', 'Keep it moderate. Browsers usually allow about 5 MB of localStorage per site. Each login and note is a small amount of text, so most people will not reach that limit.'],
-    ['How do I move my vault to another browser or computer?', 'Open Settings, choose Export encrypted backup, and save the file. On the other device, create a vault, open Settings, choose Import and pick the file. Enter the master password that was active when the backup was made.'],
-    ['What is inside an exported backup?', 'The same encrypted vault blob that is stored in the browser: the PBKDF2 salt and round count, the AES-GCM nonce and the ciphertext. The file does not contain your master password or plaintext passwords. Anyone who has the file can try to guess the master password, so keep the file safe.'],
-    ['Is my vault synced between devices?', 'No. SecureVault works offline and does not sync. Use encrypted export and import to move data by hand.'],
+    ['I forgot my master password. Can you recover it?', 'No. SecureVault never stores the master password, and the vault can only be opened with it. Nobody can reset it for you. If you have a backup file and its password, you can restore it. Keep your master password safe, for example on paper in a safe place.'],
+    ['Where is my data stored?', 'Only in this browser, on this device, inside one locked file. SecureVault has no server and makes no network requests.'],
+    ['How big is the vault file?', 'Keep it moderate. Browsers usually allow about 5 MB of saved data per site. Each password and note is a small amount of text, so most people will not reach that limit.'],
+    ['How do I move my vault to another browser or computer?', 'Open Settings, choose Export encrypted backup, and save the file. On the other device, create a vault, open Settings, choose Import and pick the file. Enter the password that you used to make the backup.'],
+    ['What is inside an exported backup?', 'The same locked vault that is stored in the browser. It stays encrypted. It does not contain your master password or your passwords in plain text. Anyone who has the file can try to guess your master password, so keep the file safe.'],
+    ['Is my vault synced between devices?', 'No. SecureVault works offline and does not sync. Use Export and Import to move your data yourself.'],
     ['What happens when I clear my browser data?', 'Clearing site data for SecureVault deletes the encrypted vault. Always keep an encrypted backup of anything you cannot afford to lose.'],
-    ['How does auto-lock work?', 'The encryption key lives only in memory while the vault is unlocked. After the chosen time without activity, SecureVault locks: the key and decrypted data are dropped from memory and you must enter the master password again. If the whole browser tab is closed, the key is gone as well.'],
-    ['Which browser features protect my passwords?', 'Passwords are hidden by default, shown one at a time for 20 seconds, and revealed on request. Copied passwords are cleared from the clipboard after the chosen time when the browser allows clipboard access. Forms are validated, and the decrypted data is never written to logs.'],
+    ['How does auto-lock work?', 'The key that opens your vault lives only in memory while the vault is unlocked. After the chosen time with no activity, SecureVault locks: the key and your unlocked data are dropped from memory. You must enter your master password again. If the browser tab is closed, the key is gone too.'],
+    ['Which browser features protect my passwords?', 'Passwords are hidden by default. You can show one for 20 seconds. Copied passwords are cleared from the clipboard after the chosen time when the browser allows it. Details are checked before saving, and your unlocked data is never written to logs.'],
     ['Is SecureVault audited?', 'No. It uses the browser’s standard Web Crypto API (AES-256-GCM and PBKDF2-HMAC-SHA-256) and has an automated test suite, but it has not been independently security-audited. It is a practical, carefully built project, not a certified product.'],
   ].map(([question, answer]) => `<details class="faq-item"><summary>${esc(question)}</summary><p>${esc(answer)}</p></details>`).join('');
 
@@ -1589,9 +1607,9 @@ function helpView() {
       <section class="card help-card">
         <h2 class="card-title">${icon('shield-check')} How your data is protected</h2>
         <ul class="help-list">
-          <li><strong>Encryption.</strong> Your logins and notes are turned into one encrypted blob with AES-256-GCM through the browser’s Web Crypto API. No custom encryption is used.</li>
+          <li><strong>Encryption.</strong> Your passwords and notes are locked with AES-256-GCM, using the browser’s built-in Web Crypto tools. No custom encryption is used.</li>
           <li><strong>Key derivation.</strong> Your master password is turned into the encryption key with PBKDF2-HMAC-SHA-256 and 600,000 rounds, using a random 16-byte salt for your vault.</li>
-          <li><strong>Fresh nonce.</strong> Every save encrypts with a new random 12-byte nonce.</li>
+          <li><strong>Fresh nonce.</strong> Every save locks your data again with a new random 12-byte nonce.</li>
           <li><strong>Nothing stored in plaintext.</strong> Only the encrypted blob is saved. The master password and the key are never stored, and the key is not extractable by page scripts.</li>
           <li><strong>Locked when idle.</strong> The key exists only in memory while the vault is unlocked. Auto-lock clears it.</li>
           <li><strong>Offline.</strong> There is no backend, no account and no network request. The page’s Content Security Policy blocks connections.</li>
@@ -1616,8 +1634,8 @@ function helpView() {
         <h2 class="card-title">${icon('sparkles')} Quick tips</h2>
         <ul class="help-list">
           <li>Use the <a href="#/generator">Password Generator</a> to create a unique password for every account.</li>
-          <li>Check the <a href="#/security">Security Centre</a> now and then to find weak, reused or old passwords.</li>
-          <li>Mark important logins as favourites with the star button to reach them faster.</li>
+          <li>Check the <a href="#/security">Security Check</a> now and then to find weak, reused or old passwords.</li>
+          <li>Mark important passwords as favourites with the star button to reach them faster.</li>
           <li>Export an encrypted backup before you clear browser data or move to a new device.</li>
           <li>Press <kbd>Tab</kbd> to move between controls and <kbd>Esc</kbd> to close a dialog. Screen readers announce toasts, labels and errors.</li>
           <li>Source code, issues and updates: <a href="https://github.com/pramanicksuman721/securevault" target="_blank" rel="noopener noreferrer">github.com/pramanicksuman721/securevault</a>.</li>
@@ -1632,24 +1650,17 @@ function helpView() {
 
 function itemFormHtml(item) {
   const editing = Boolean(item);
+  const hasMore = Boolean(item && (item.category !== 'Personal' || item.notes || item.favorite));
   return `<form id="item-form" class="form" novalidate>
       <div class="field">
         <label for="item-name">Name</label>
         <input id="item-name" name="name" type="text" maxlength="120" placeholder="For example GitHub" autocomplete="off" value="${esc(item?.name || '')}" autofocus>
         <p class="field-error" data-error="name" hidden></p>
       </div>
-      <div class="field-row">
-        <div class="field">
-          <label for="item-url">Website <span class="optional">optional</span></label>
-          <input id="item-url" name="url" type="text" inputmode="url" placeholder="example.com" maxlength="2048" autocomplete="off" spellcheck="false" value="${esc(item?.url || '')}">
-          <p class="field-error" data-error="url" hidden></p>
-        </div>
-        <div class="field">
-          <label for="item-category">Category</label>
-          <select id="item-category" name="category" class="select">
-            ${V.CATEGORIES.map((category) => `<option value="${esc(category)}" ${(item?.category || 'Personal') === category ? 'selected' : ''}>${esc(category)}</option>`).join('')}
-          </select>
-        </div>
+      <div class="field">
+        <label for="item-url">Website <span class="optional">optional</span></label>
+        <input id="item-url" name="url" type="text" inputmode="url" placeholder="example.com" maxlength="2048" autocomplete="off" spellcheck="false" value="${esc(item?.url || '')}">
+        <p class="field-error" data-error="url" hidden></p>
       </div>
       <div class="field">
         <label for="item-username">Username or email <span class="optional">optional</span></label>
@@ -1666,16 +1677,25 @@ function itemFormHtml(item) {
         <div class="pw-meter" id="item-pw-meter" aria-live="polite"></div>
         <p class="field-error" data-error="password" hidden></p>
       </div>
-      <div class="field">
-        <label for="item-notes">Notes <span class="optional">optional</span></label>
-        <textarea id="item-notes" name="notes" rows="3" maxlength="2000" placeholder="Recovery hints, security questions, anything useful">${esc(item?.notes || '')}</textarea>
-        <p class="field-error" data-error="notes" hidden></p>
-      </div>
-      <label class="check"><input type="checkbox" name="favorite" ${item?.favorite ? 'checked' : ''}><span>Mark as favourite</span></label>
+      <details class="form-more"${hasMore ? ' open' : ''}>
+        <summary>More options <span class="optional">category, notes, favourite</span></summary>
+        <div class="field">
+          <label for="item-notes">Notes <span class="optional">optional</span></label>
+          <textarea id="item-notes" name="notes" rows="3" maxlength="2000" placeholder="Anything useful, for example a hint">${esc(item?.notes || '')}</textarea>
+          <p class="field-error" data-error="notes" hidden></p>
+        </div>
+        <div class="field">
+          <label for="item-category">Category</label>
+          <select id="item-category" name="category" class="select">
+            ${V.CATEGORIES.map((category) => `<option value="${esc(category)}" ${(item?.category || 'Personal') === category ? 'selected' : ''}>${esc(category)}</option>`).join('')}
+          </select>
+        </div>
+        <label class="check"><input type="checkbox" name="favorite" ${item?.favorite ? 'checked' : ''}><span>Mark as favourite</span></label>
+      </details>
       <p class="field-error form-error" data-error="form" role="alert" hidden></p>
       <div class="form-actions">
         <button type="button" class="btn ghost" data-form-action="cancel">Cancel</button>
-        <button type="submit" class="btn primary">${editing ? 'Save changes' : 'Save login'}</button>
+        <button type="submit" class="btn primary">${editing ? 'Save changes' : 'Save password'}</button>
       </div>
     </form>`;
 }
@@ -1683,9 +1703,9 @@ function itemFormHtml(item) {
 function openItemModal(item = null) {
   const editing = Boolean(item);
   openModal({
-    title: editing ? 'Edit login' : 'Add login',
+    title: editing ? 'Edit password' : 'Add password',
     subtitle: editing
-      ? 'Update the details for this login. Changes are encrypted before they are saved.'
+      ? 'Change the details. They are encrypted before they are saved.'
       : 'Your details are encrypted before they are saved.',
     html: itemFormHtml(item),
     size: 'md',
@@ -1755,13 +1775,13 @@ function openItemModal(item = null) {
           await saveVaultData(result.data);
         } catch {
           setLoading(submitBtn, false);
-          showFormErrors(form, { form: 'Could not save this login. Browser storage may be full or blocked.' });
+          showFormErrors(form, { form: 'Could not save this password. Browser storage may be full or blocked.' });
           return;
         }
         setLoading(submitBtn, false);
         instance.close('saved');
         renderRoute({ preserveScroll: true });
-        toast(editing ? 'Login updated.' : 'Login added to your vault.', 'success');
+        toast(editing ? 'Password updated.' : 'Password saved.', 'success');
       });
     },
   });
@@ -1798,7 +1818,7 @@ function openNoteModal(note = null) {
   const editing = Boolean(note);
   openModal({
     title: editing ? 'Edit note' : 'New secure note',
-    subtitle: 'The note is encrypted with the same key as your logins.',
+    subtitle: 'Notes are locked inside your vault, like your passwords.',
     html: noteFormHtml(note),
     size: 'md',
     onMount(body, instance) {
@@ -1848,13 +1868,13 @@ async function deleteItemFlow(id) {
   }
   const ok = await confirmDialog({
     title: `Delete “${item.name}”?`,
-    message: 'This login will be removed from your vault. This cannot be undone.',
-    confirmLabel: 'Delete login',
+    message: 'This password will be removed from your vault. This cannot be undone.',
+    confirmLabel: 'Delete password',
     iconName: 'trash',
   });
   if (!ok) return;
   const result = V.deleteItem(state.data, id);
-  await applyMutation(result, 'Login deleted.');
+  await applyMutation(result, 'Password deleted.');
 }
 
 async function deleteNoteFlow(id) {
@@ -1893,7 +1913,7 @@ function copyItemField(id, field) {
   if (!item) return;
   if (field === 'username') {
     if (!item.username) {
-      toast('No username is saved for this login.', 'info');
+      toast('No username is saved for this password.', 'info');
       return;
     }
     copyText(item.username, 'Username');
@@ -1908,7 +1928,7 @@ function copyItemField(id, field) {
 
 function openChangeMasterModal() {
   const html = `<form id="master-form" class="form" novalidate>
-      <p class="info-box">Changing your master password re-encrypts the vault with a new random salt and a new nonce. Your logins and notes stay the same.</p>
+      <p class="info-box">Your vault will be locked with a new master password. Your passwords and notes stay the same.</p>
       <div class="field">
         <label for="master-old">Current master password</label>
         <input id="master-old" name="old" type="password" autocomplete="current-password" maxlength="256" autofocus>
@@ -2055,7 +2075,7 @@ async function handleImportFile(file) {
 
 function openImportModal(backupBlob) {
   const html = `<form id="import-form" class="form" novalidate>
-      <p class="info-box">${icon('info')} The file is a valid encrypted backup. Enter the master password that was active when this backup was made.</p>
+      <p class="info-box">${icon('info')} The file is a valid encrypted backup. Enter the master password that was used when this backup was made.</p>
       <div class="field">
         <label for="import-password">Backup master password</label>
         <input id="import-password" name="password" type="password" autocomplete="current-password" maxlength="256" autofocus>
@@ -2098,7 +2118,7 @@ function openImportModal(backupBlob) {
         instance.close('verified');
         const ok = await confirmDialog({
           title: 'Replace your vault with this backup?',
-          message: 'Every login and note that is now in this browser will be replaced by the backup. This cannot be undone.',
+          message: 'All passwords and notes in this browser will be replaced by the backup. This cannot be undone.',
           confirmLabel: 'Replace vault',
           cancelLabel: 'Keep current vault',
           iconName: 'upload',
@@ -2121,7 +2141,7 @@ function openImportModal(backupBlob) {
         state.notesFilter = { query: '', category: 'All' };
         resetIdleTimer();
         renderRoute();
-        toast(`Backup imported: ${nextData.items.length} ${nextData.items.length === 1 ? 'login' : 'logins'} and ${nextData.notes.length} ${nextData.notes.length === 1 ? 'note' : 'notes'}.`, 'success');
+        toast(`Backup imported: ${nextData.items.length} ${nextData.items.length === 1 ? 'password' : 'passwords'} and ${nextData.notes.length} ${nextData.notes.length === 1 ? 'note' : 'notes'}.`, 'success');
       });
     },
   });
@@ -2130,7 +2150,7 @@ function openImportModal(backupBlob) {
 async function clearVaultFlow() {
   const ok = await confirmDialog({
     title: 'Clear the whole vault?',
-    message: 'This permanently deletes the encrypted vault, every login and every secure note from this browser. This cannot be undone. Export an encrypted backup first if you may need the data.',
+    message: 'This deletes the vault, all passwords and all notes from this browser. This cannot be undone. Export a backup first if you may need your data.',
     confirmLabel: 'Clear vault',
     requireText: 'DELETE',
     iconName: 'trash',
@@ -2145,7 +2165,7 @@ async function clearVaultFlow() {
   state.blob = null;
   state.key = null;
   state.data = null;
-  showLock('create', { notice: 'Vault cleared. Create a new vault to start again, or restore a backup after you unlock.' });
+  showLock('create', { notice: 'Vault cleared. Create a new vault to start again.' });
   toast('Vault cleared.', 'success');
 }
 

@@ -124,7 +124,7 @@ export function validateItem(input) {
   const username = trimText(source.username, 300);
   const notes = rawText(source.notes, 3000);
 
-  if (!name) errors.name = 'Enter a name for this login.';
+  if (!name) errors.name = 'Enter a name.';
   else if (name.length > 120) errors.name = 'Use 120 characters or fewer.';
   if (!password) errors.password = 'Enter a password.';
   else if (password.length > 512) errors.password = 'Use 512 characters or fewer.';
@@ -169,7 +169,7 @@ function normalizeStoredItem(raw) {
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 64) : newId(),
     name,
-    url: normalizeUrl(raw.url) || trimText(raw.url, 2048),
+    url: normalizeUrl(raw.url) || '',
     username: trimText(raw.username, 256),
     password,
     category: pickCategory(raw.category, CATEGORIES),
@@ -199,7 +199,7 @@ export function addItem(data, input, now = new Date()) {
 /** Update one item. Moves passwordChangedAt only when the password changed. */
 export function updateItem(data, id, input, now = new Date()) {
   const existing = data.items.find((item) => item.id === id);
-  if (!existing) return { ok: false, errors: { form: 'This login no longer exists.' } };
+  if (!existing) return { ok: false, errors: { form: 'This password no longer exists.' } };
   const checked = validateItem(input);
   if (!checked.ok) return { ok: false, errors: checked.errors };
   const t = iso(now);
@@ -218,14 +218,14 @@ export function updateItem(data, id, input, now = new Date()) {
 }
 
 export function deleteItem(data, id, now = new Date()) {
-  if (!data.items.some((item) => item.id === id)) return { ok: false, errors: { form: 'This login no longer exists.' } };
+  if (!data.items.some((item) => item.id === id)) return { ok: false, errors: { form: 'This password no longer exists.' } };
   const t = iso(now);
   return { ok: true, data: { ...data, items: data.items.filter((item) => item.id !== id), updatedAt: t } };
 }
 
 export function toggleFavorite(data, id, now = new Date()) {
   const existing = data.items.find((item) => item.id === id);
-  if (!existing) return { ok: false, errors: { form: 'This login no longer exists.' } };
+  if (!existing) return { ok: false, errors: { form: 'This password no longer exists.' } };
   const t = iso(now);
   const item = { ...existing, favorite: !existing.favorite, updatedAt: t };
   return {
@@ -351,7 +351,8 @@ export function analyzeVault(data, now = new Date()) {
 
   for (const item of items) {
     if (item.favorite) favorites += 1;
-    if (nowMs - Date.parse(item.createdAt) <= RECENT_DAYS * dayMs) recentlyAdded += 1;
+    const addedAge = nowMs - Date.parse(item.createdAt);
+    if (Number.isFinite(addedAge) && addedAge >= 0 && addedAge <= RECENT_DAYS * dayMs) recentlyAdded += 1;
 
     const strength = analyzePassword(item.password);
     if (strength.score <= 1) {
@@ -403,7 +404,7 @@ export function analyzeVault(data, now = new Date()) {
     }
     if (reusedGroups.length > 0) {
       recommendations.push(
-        `Use a different password for each account. ${reusedIds.size} passwords are shared between accounts.`,
+        `Use a different password for each account. ${reusedGroups.length} ${reusedGroups.length === 1 ? 'password is' : 'passwords are'} shared between accounts.`,
       );
     }
     if (outdated.length > 0) {
@@ -413,12 +414,12 @@ export function analyzeVault(data, now = new Date()) {
     }
     if (duplicates.length > 0) {
       recommendations.push(
-        `Remove or merge ${duplicates.length} duplicate ${duplicates.length === 1 ? 'login' : 'logins'} that ${duplicates.length === 1 ? 'uses' : 'use'} the same username and password.`,
+        `Remove or merge ${duplicates.length} duplicate ${duplicates.length === 1 ? 'password' : 'passwords'} that ${duplicates.length === 1 ? 'uses' : 'use'} the same username and password.`,
       );
     }
     if (missing.length > 0) {
       recommendations.push(
-        `Add the missing website or username for ${missing.length} ${missing.length === 1 ? 'login' : 'logins'}.`,
+        `Add the missing website or username for ${missing.length} ${missing.length === 1 ? 'password' : 'passwords'}.`,
       );
     }
     if (recommendations.length === 0) {

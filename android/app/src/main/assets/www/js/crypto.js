@@ -228,7 +228,7 @@ export const STRENGTH_LABELS = ['Weak', 'Fair', 'Strong', 'Very strong'];
 export function analyzePassword(password) {
   const pw = typeof password === 'string' ? password : '';
   if (pw.length === 0) {
-    return { bits: 0, score: 0, label: 'Weak', tone: 'weak', percent: 0, crackHint: '' };
+    return { bits: 0, score: 0, label: 'Weak', tone: 'weak', percent: 0 };
   }
   let pool = 0;
   if (/[a-z]/.test(pw)) pool += 26;

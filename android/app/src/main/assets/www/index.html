@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <meta name="description" content="SecureVault is an offline-first password manager. It encrypts your logins and notes with AES-256-GCM and keeps them in this browser.">
+  <meta name="description" content="SecureVault is an offline-first password manager. It encrypts your passwords and notes with AES-256-GCM and keeps them in this browser.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#070b1a">
   <title>SecureVault — Password Manager</title>
@@ -80,7 +80,7 @@
 
       <section id="lock-create" class="lock-section" hidden>
         <h2 class="lock-heading">Create your vault</h2>
-        <p class="lock-text">Choose a master password. It encrypts everything in your vault. SecureVault does not store it and cannot recover it.</p>
+        <p class="lock-text">Pick a master password to lock your vault. It is never stored, so keep it somewhere safe. You cannot recover it if you forget it.</p>
         <form id="create-form" class="form" novalidate>
           <div class="field">
             <label for="create-password">Master password</label>
@@ -108,7 +108,7 @@
 
       <section id="lock-unlock" class="lock-section" hidden>
         <h2 class="lock-heading">Welcome back</h2>
-        <p class="lock-text">Enter your master password to decrypt your vault.</p>
+        <p class="lock-text">Enter your master password to unlock your vault.</p>
         <form id="unlock-form" class="form" novalidate>
           <div class="field">
             <label for="unlock-password">Master password</label>
@@ -126,15 +126,15 @@
           <button type="button" class="link-btn danger-text" id="lock-reset" hidden>Clear damaged vault data</button>
         </div>
         <div id="forgot-info" class="info-box" hidden>
-          <p><strong>SecureVault cannot recover your master password.</strong> The password is never stored. It is the only key to your encrypted vault.</p>
-          <p>If you have an encrypted backup and know its master password, you can restore it. Otherwise, clear the vault and start again.</p>
+          <p><strong>SecureVault cannot recover your master password.</strong> It is never stored. Only you know it.</p>
+          <p>If you have a backup file and its password, you can restore your vault. If not, clear the vault and start again.</p>
         </div>
       </section>
 
       <footer class="lock-footer">
-        <span class="lock-badge"><span data-icon="lock"></span> AES-256-GCM</span>
-        <span class="lock-badge"><span data-icon="key"></span> PBKDF2 · 600,000 rounds</span>
-        <span class="lock-badge"><span data-icon="shield-check"></span> 100% offline</span>
+        <span class="lock-badge"><span data-icon="lock"></span> Encrypted on this device</span>
+        <span class="lock-badge"><span data-icon="shield-check"></span> Works offline</span>
+        <span class="lock-badge"><span data-icon="check"></span> No account needed</span>
       </footer>
     </main>
   </div>
